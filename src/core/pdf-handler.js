@@ -4,15 +4,32 @@
 
 import fs from 'fs';
 import path from 'path';
+import https from 'https';
 import { createHash } from 'crypto';
+import * as cheerio from 'cheerio';
+import { verifyNoticeCandidate } from './verify.js';
+
+/**
+ * Inspect magic bytes to identify PDF, JPEG, PNG, or HTML files reliably.
+ */
+function detectMagicFormat(buffer) {
+  if (!buffer || buffer.length < 4) return null;
+  if (buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46) return 'pdf'; // %PDF
+  if (buffer[0] === 0xFF && buffer[1] === 0xD8 && buffer[2] === 0xFF) return 'jpg';
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4E && buffer[3] === 0x47) return 'png';
+  const head = buffer.slice(0, 256).toString('utf-8').trimStart().toLowerCase();
+  if (head.startsWith('<!doctype html') || head.startsWith('<html')) return 'html';
+  return null;
+}
 
 /**
  * Classify and read a document file.
  * Returns:
  * {
- *   type: 'pdf' | 'docx' | 'html' | 'text',
- *   buffer: Buffer (for PDFs to send to Gemini vision),
+ *   type: 'pdf' | 'image' | 'docx' | 'html' | 'text',
+ *   buffer: Buffer (for PDFs/images to send to Gemini vision),
  *   text: string (extracted text, for non-PDF or fallback),
+ *   embeddedPdfUrl: string | null (for HTML pages wrapping a PDF link),
  *   hash: string (SHA-256 of the file),
  *   pageCount: number | null,
  *   isScanned: boolean,
@@ -22,15 +39,17 @@ import { createHash } from 'crypto';
  *   warnings: string[],
  * }
  */
-export async function readDocument(filePath) {
+export async function readDocument(filePath, sourceUrl = null) {
   const ext = path.extname(filePath).toLowerCase();
   const buffer = fs.readFileSync(filePath);
   const hash = createHash('sha256').update(buffer).digest('hex');
+  const magic = detectMagicFormat(buffer);
 
   const result = {
     type: 'unknown',
     buffer: null,
     text: null,
+    embeddedPdfUrl: null,
     hash,
     pageCount: null,
     isScanned: false,
@@ -40,18 +59,29 @@ export async function readDocument(filePath) {
     warnings: [],
   };
 
-  if (ext === '.pdf') {
+  if (magic === 'jpg' || ext === '.jpg' || ext === '.jpeg') {
+    return handleImage(buffer, 'image/jpeg', result);
+  } else if (magic === 'png' || ext === '.png') {
+    return handleImage(buffer, 'image/png', result);
+  } else if (magic === 'html' || ext === '.html' || ext === '.htm') {
+    return handleHTML(buffer, hash, result, sourceUrl);
+  } else if (magic === 'pdf' || ext === '.pdf') {
     return await handlePDF(buffer, hash, result);
   } else if (ext === '.docx' || ext === '.doc') {
     return await handleDocx(buffer, hash, result);
-  } else if (ext === '.html' || ext === '.htm') {
-    return handleHTML(buffer, hash, result);
   } else if (ext === '.txt') {
     return handleText(buffer, hash, result);
   } else {
     result.warnings.push(`Unknown file extension: ${ext}. Attempting to read as text.`);
     return handleText(buffer, hash, result);
   }
+}
+
+function handleImage(buffer, mimeType, result) {
+  result.type = 'image';
+  result.mimeType = mimeType;
+  result.buffer = buffer;
+  return result;
 }
 
 async function handlePDF(buffer, hash, result) {
@@ -126,21 +156,39 @@ async function handleDocx(buffer, hash, result) {
   return result;
 }
 
-function handleHTML(buffer, hash, result) {
+function handleHTML(buffer, hash, result, sourceUrl = null) {
   result.type = 'html';
   result.mimeType = 'text/html';
   result.hash = hash;
 
   try {
-    // We'll import cheerio at call time
     const htmlStr = buffer.toString('utf-8');
-    // Strip tags for plain text — basic approach
-    result.text = htmlStr
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<style[\s\S]*?<\/style>/gi, '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const $ = cheerio.load(htmlStr);
+
+    // Search for an embedded detailed advertisement PDF (1-hop wrapper support)
+    if (sourceUrl) {
+      let bestPdf = null;
+      $('a').each((_, a) => {
+        if (bestPdf) return;
+        const href = $(a).attr('href');
+        if (!href || !href.toLowerCase().includes('.pdf')) return;
+        const linkText = $(a).text().replace(/\s+/g, ' ').trim();
+        try {
+          const fullPdfUrl = new URL(href, sourceUrl).href;
+          const check = verifyNoticeCandidate(linkText || 'Advertisement PDF', fullPdfUrl);
+          if (check.isVacancy) {
+            bestPdf = fullPdfUrl;
+          }
+        } catch {}
+      });
+      result.embeddedPdfUrl = bestPdf;
+    }
+
+    // Strip navigation, scripts, headers, footers before extracting clean body text
+    $('script, style, noscript, nav, header, footer, aside, .navbar, .sidebar, .menu, .breadcrumb').remove();
+    const mainArea = $('main, #content, .content, article').first();
+    const textSource = mainArea.length ? mainArea : $('body');
+    result.text = (textSource.text() || $.text()).replace(/\s+/g, ' ').trim();
   } catch (err) {
     result.warnings.push(`Failed to extract text from HTML: ${err.message}`);
   }
@@ -156,8 +204,6 @@ function handleText(buffer, hash, result) {
   return result;
 }
 
-import https from 'https';
-
 const sslAgent = new https.Agent({ rejectUnauthorized: false });
 
 /**
@@ -171,7 +217,7 @@ export async function downloadNotice(url, noticesDir) {
     agent: sslAgent,
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      'Accept': 'text/html,application/pdf,application/xhtml+xml,*/*',
+      'Accept': 'text/html,application/pdf,image/jpeg,image/png,application/xhtml+xml,*/*',
     },
     timeout: 30000,
     redirect: 'follow',
@@ -181,14 +227,29 @@ export async function downloadNotice(url, noticesDir) {
     throw new Error(`HTTP ${response.status}: ${response.statusText} for ${url}`);
   }
 
-  const contentType = response.headers.get('content-type') || '';
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
   const buffer = Buffer.from(await response.arrayBuffer());
+  const magic = detectMagicFormat(buffer);
 
-  // Determine filename and extension
+  // Determine accurate extension using magic bytes first, then content-type
   let ext = '.pdf';
-  if (contentType.includes('html')) ext = '.html';
-  else if (contentType.includes('msword') || contentType.includes('wordprocessing')) ext = '.docx';
-  else if (contentType.includes('text/plain')) ext = '.txt';
+  if (magic === 'jpg' || contentType.includes('image/jpeg') || contentType.includes('image/jpg')) {
+    ext = '.jpg';
+  } else if (magic === 'png' || contentType.includes('image/png')) {
+    ext = '.png';
+  } else if (magic === 'html' || contentType.includes('html')) {
+    ext = '.html';
+  } else if (magic === 'pdf' || contentType.includes('application/pdf')) {
+    ext = '.pdf';
+  } else if (contentType.includes('msword') || contentType.includes('wordprocessing')) {
+    ext = '.docx';
+  } else if (contentType.includes('text/plain')) {
+    ext = '.txt';
+  } else if (/\.(jpg|jpeg)(\?|$)/i.test(url)) {
+    ext = '.jpg';
+  } else if (/\.png(\?|$)/i.test(url)) {
+    ext = '.png';
+  }
 
   // Generate a filename from the URL
   const urlSlug = url

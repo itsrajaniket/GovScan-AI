@@ -31,7 +31,14 @@ async function main() {
     const reasonText = (job.reasoning || '').toLowerCase();
 
     // ── Disqualifier Gate ──
+    const hasHardAgeFailure = job.max_age_for_my_category && Number(job.max_age_for_my_category) < 27;
+    const flags = Array.isArray(job.flags) ? job.flags : [];
+    const hasMandatoryExp = flags.includes('experience_required') && !noticeText.includes('desirable') && !noticeText.includes('preferred');
     const isDisqualified =
+      hasHardAgeFailure ||
+      hasMandatoryExp ||
+      noticeText.includes('gate score') ||
+      noticeText.includes('valid gate') ||
       noticeText.includes('b.ed') ||
       noticeText.includes('d.el.ed') ||
       noticeText.includes('elementary education') ||

@@ -6,7 +6,7 @@
 
 import https from 'https';
 import * as cheerio from 'cheerio';
-import { verifyNoticeCandidate } from './verify.js';
+import { verifyNoticeCandidate, pickPreferredNoticeUrl } from './verify.js';
 import { fetchSarkariResultNotices } from './sarkari-result.js';
 
 const agent = new https.Agent({ rejectUnauthorized: false });
@@ -50,8 +50,8 @@ async function extractOfficialLinksFromFreeJobAlert(detailUrl) {
       if (rowText.includes('notification') || rowText.includes('detailed')) {
         $(row).find('a').each((_, a) => {
           const h = $(a).attr('href');
-          if (h && (h.includes('.pdf') || h.startsWith('http')) && !h.includes('freejobalert.com')) {
-            notificationPdfUrl = h;
+          if (h && !h.includes('freejobalert.com')) {
+            notificationPdfUrl = pickPreferredNoticeUrl(notificationPdfUrl, h);
           }
         });
       }
@@ -199,7 +199,7 @@ export async function fetchIndGovtJobsNotices(limit = 10) {
 
         if ((t.includes('notification') || t.includes('detailed notification') || h.endsWith('.pdf')) &&
             !h.includes('indgovtjobs.in') && h.startsWith('http')) {
-          notifUrl = h;
+          notifUrl = pickPreferredNoticeUrl(notifUrl, h);
         }
         if ((t.includes('apply online') || t.includes('official website')) &&
             !h.includes('indgovtjobs.in') && h.startsWith('http') && !applyUrl) {

@@ -36,6 +36,22 @@ export function isOfficialDomain(urlStr) {
 }
 
 /**
+ * Choose the higher-priority notice URL between an existing candidate and a new one.
+ * Always prefers direct `.pdf` links over HTML landing pages, and rejects registration portals.
+ */
+export function pickPreferredNoticeUrl(currentUrl, candidateUrl) {
+  if (!candidateUrl || !candidateUrl.startsWith('http')) return currentUrl;
+  const lower = candidateUrl.toLowerCase();
+  // Never pick registration / login portals as a notification document
+  if (lower.includes('cdn.digialm.com') || lower.includes('/eforms/')) return currentUrl;
+  if (!currentUrl) return candidateUrl;
+  const currentIsPdf = currentUrl.toLowerCase().includes('.pdf');
+  const candidateIsPdf = lower.includes('.pdf');
+  if (candidateIsPdf && !currentIsPdf) return candidateUrl;
+  return currentUrl;
+}
+
+/**
  * Verify a title or notice headline using keyword heuristics.
  *
  * @param {string} text - Title or anchor text
@@ -55,9 +71,26 @@ export function verifyNoticeCandidate(text = '', url = '') {
     pathOnly = parsed.pathname;
   } catch {}
 
-  const textNormalized = text.toLowerCase();
+  const textNormalized = text.toLowerCase().trim();
+  const urlNormalized = url.toLowerCase();
   const fullNormalized = `${textNormalized} ${pathOnly.toLowerCase()}`;
   const config = getConfig();
+
+  // Reject empty JS login/registration portals and generic registration link anchors
+  if (
+    urlNormalized.includes('cdn.digialm.com') ||
+    urlNormalized.includes('/eforms/') ||
+    urlNormalized.includes('/syllabus/') ||
+    urlNormalized.includes('/press-note/') ||
+    (!urlNormalized.endsWith('.pdf') && /^(registration link|apply online|click here to apply|login)$/i.test(textNormalized))
+  ) {
+    return {
+      isVacancy: false,
+      isCorrigendum: false,
+      skipReason: 'Portal registration/syllabus/press-note URL skipped',
+      confidence: 'high',
+    };
+  }
 
   const skipKeywords = config.settings?.pipeline?.verify_keywords_skip || [
     'admit card', 'call letter', 'hall ticket',
@@ -66,7 +99,9 @@ export function verifyNoticeCandidate(text = '', url = '') {
     'minutes of meeting', 'annual report', 'rejected list', 'cancellation',
     'amendment order', 'hallmarking', 'advisory committee', 'executive committee',
     'peer review committee', 'gazette notification', 'transfer order', 'seniority list',
-    'roster', 'guidelines and exemptions', 'structure of'
+    'roster', 'guidelines and exemptions', 'structure of',
+    'shortlisted candidate', 'online interview for', 'tentative schedule',
+    'syllabus for', 'indicative notice'
   ];
 
   const corrigendumKeywords = config.settings?.pipeline?.verify_keywords_corrigendum || [

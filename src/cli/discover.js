@@ -176,16 +176,45 @@ async function main() {
       continue;
     }
 
-    // Read document
-    const doc = await readDocument(filePath);
+    // Read document (pass item.url for 1-hop embedded PDF resolution)
+    let noticeUrl = item.url;
+    let doc = await readDocument(filePath, noticeUrl);
     if (doc.isPasswordProtected) {
       console.warn(`   ⚠️ Password-protected notice skipped.`);
       continue;
     }
 
+    // 1-Hop Upgrade: If HTML wrapper page points directly to an official PDF, follow it!
+    if (doc.type === 'html' && doc.embeddedPdfUrl) {
+      const pdfExisting = db.exec(`SELECT id FROM jobs WHERE official_notification_url = ?`, [doc.embeddedPdfUrl]);
+      if (pdfExisting.length && pdfExisting[0].values.length > 0) {
+        console.log(`⏩ Wrapper HTML points to already-processed PDF: ${doc.embeddedPdfUrl}`);
+        continue;
+      }
+      try {
+        console.log(`   🔗 Following 1-hop embedded PDF: ${doc.embeddedPdfUrl}`);
+        const pdfDl = await downloadNotice(doc.embeddedPdfUrl, config.paths.notices);
+        const upgradedDoc = await readDocument(pdfDl.filePath, doc.embeddedPdfUrl);
+        if (!upgradedDoc.isPasswordProtected && (upgradedDoc.type === 'pdf' || upgradedDoc.type === 'image')) {
+          filePath = pdfDl.filePath;
+          noticeUrl = doc.embeddedPdfUrl;
+          doc = upgradedDoc;
+        }
+      } catch (hopErr) {
+        console.warn(`   ⚠️ Could not follow embedded PDF (${hopErr.message}); continuing with HTML text.`);
+      }
+    }
+
+    // Skip empty HTML/JS portal shells (e.g., TCS iON registration wrappers) before calling Gemini
+    if ((doc.type === 'html' || doc.type === 'text') && (!doc.text || doc.text.trim().length < 250)) {
+      console.log(`⏩ Skipping thin/empty ${doc.type.toUpperCase()} portal shell (${(doc.text || '').trim().length} chars).`);
+      continue;
+    }
+
     const isTextPdf = doc.type === 'pdf' && !doc.isScanned && doc.text && doc.text.trim().length >= 200;
-    const pdfBuffer = (doc.type === 'pdf' && !isTextPdf) ? doc.buffer : null;
-    const textContent = (doc.type !== 'pdf' || isTextPdf) ? doc.text : null;
+    const useInlineMedia = doc.type === 'image' || (doc.type === 'pdf' && !isTextPdf);
+    const pdfBuffer = useInlineMedia ? doc.buffer : null;
+    const textContent = !useInlineMedia ? doc.text : null;
 
     // Check eligibility with Gemini
     console.log(`   🤖 Evaluating eligibility via Gemini (${isTextPdf ? 'text mode' : doc.type})...`);
@@ -218,7 +247,7 @@ async function main() {
           tokens_used: geminiRes.tokensUsed,
           source_type: item.source_type,
           local_pdf_path: filePath,
-          official_notification_url: item.url,
+          official_notification_url: noticeUrl,
           official_apply_url: item.official_apply_url || post.official_apply_url || '',
         };
 

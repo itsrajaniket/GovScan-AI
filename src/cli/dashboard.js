@@ -836,6 +836,24 @@ async function generateDashboardHtml(jobs, stats) {
       transition: all 0.15s ease;
     }
     .btn-copy:hover { color: #fff; border-color: #64748b; }
+    .btn-mark-applied, .btn-mark-dismiss {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      font-size: 11.5px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .btn-mark-applied:hover { color: #34d399; border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .btn-mark-applied.active { color: #fff; background: #059669; border-color: #10b981; font-weight: 700; }
+    .btn-mark-dismiss:hover { color: #fca5a5; border-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+    .job-card.user-applied { border-color: rgba(16, 185, 129, 0.55); background: linear-gradient(180deg, rgba(16, 185, 129, 0.06), #0d131f 40%); }
+    .job-card.user-dismissed { opacity: 0.68; }
 
     /* Timeline Section Styles */
     .timeline-bucket {
@@ -1024,6 +1042,7 @@ async function generateDashboardHtml(jobs, stats) {
 
           <button class="btn btn-outline" id="btnToggleNotEligible" onclick="toggleNotEligibleMode()">❌ Include Not Eligible</button>
           <button class="btn btn-outline" id="btnToggleArchive" onclick="toggleArchiveMode()">📦 Include Archive</button>
+          <button class="btn btn-outline" id="btnToggleDismissed" onclick="toggleDismissedMode()">🙈 Show Dismissed (0)</button>
           <button class="btn btn-outline" id="exportBtn" onclick="exportExcel()">📥 Excel Workbook</button>
           <button class="btn btn-outline" id="btnResetFilters" onclick="resetAllFilters()" style="display:none; color:#f87171; border-color:rgba(239, 68, 68, 0.4);">🔄 Reset Filters</button>
         </div>
@@ -1044,7 +1063,38 @@ async function generateDashboardHtml(jobs, stats) {
     let activePortal = 'all';
     let includeArchive = false; // By default, expired historical notices are kept aside
     let includeNotEligible = false; // By default, Not Eligible jobs are kept aside
+    let includeDismissed = false; // By default, user-dismissed jobs are hidden
     let currentViewMode = 'grid'; // 'grid' | 'timeline'
+
+    function getUserActions() {
+      try {
+        return JSON.parse(localStorage.getItem('govscan_user_actions') || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function toggleUserAction(jobId, action) {
+      const actions = getUserActions();
+      const key = String(jobId);
+      if (actions[key] === action) {
+        delete actions[key];
+      } else {
+        actions[key] = action;
+      }
+      try {
+        localStorage.setItem('govscan_user_actions', JSON.stringify(actions));
+      } catch {}
+      showToast(actions[key] === 'applied' ? 'Marked as Applied!' : (actions[key] === 'dismissed' ? 'Hidden from active view!' : 'Restored job card!'));
+      updateLiveCounters();
+      filterJobs();
+    }
+
+    function toggleDismissedMode() {
+      includeDismissed = !includeDismissed;
+      updateLiveCounters();
+      filterJobs();
+    }
 
     function updateLiveCounters() {
       const portalJobs = (activePortal === 'all')
@@ -1096,6 +1146,22 @@ async function generateDashboardHtml(jobs, stats) {
           archiveBtn.innerHTML = '📦 Include Archive (' + totalExpired + ')';
           archiveBtn.style.color = '';
           archiveBtn.style.borderColor = '';
+        }
+      }
+
+      // Update Dismissed toggle button
+      const userActions = getUserActions();
+      const dismissedCount = Object.values(userActions).filter(v => v === 'dismissed').length;
+      const btnDismissed = document.getElementById('btnToggleDismissed');
+      if (btnDismissed) {
+        if (includeDismissed) {
+          btnDismissed.innerHTML = '🙈 Showing Dismissed (' + dismissedCount + ')';
+          btnDismissed.style.color = '#fbbf24';
+          btnDismissed.style.borderColor = '#fbbf24';
+        } else {
+          btnDismissed.innerHTML = '🙈 Show Dismissed (' + dismissedCount + ')';
+          btnDismissed.style.color = '';
+          btnDismissed.style.borderColor = '';
         }
       }
 
@@ -1434,12 +1500,14 @@ async function generateDashboardHtml(jobs, stats) {
       }
 
       const feeInfo = formatFeeDisplay(job.fee);
+      const userAction = getUserActions()[String(job.id)] || null;
+      const actionCardClass = userAction === 'applied' ? ' user-applied' : (userAction === 'dismissed' ? ' user-dismissed' : '');
       const flagsHtml = (job.flags && job.flags.length > 0)
         ? '<div class="flags-row">' + job.flags.map(f => '<span class="flag-tag" title="Flag: ' + escapeHtml(f) + '">⚠️ ' + escapeHtml(formatFlagLabel(f)) + '</span>').join('') + '</div>'
         : '';
 
       return \`
-        <div class="job-card \${tierClass}">
+        <div class="job-card \${tierClass}\${actionCardClass}">
           <!-- Top Bar: Organisation & Portal Source + Tier / Status Badges -->
           <div class="card-header">
             <div class="org-area">
@@ -1522,6 +1590,8 @@ async function generateDashboardHtml(jobs, stats) {
               \${job.official_apply_url ? \`<a href="\${job.official_apply_url}" target="_blank" class="btn-apply-primary">🚀 Apply Online Portal</a>\` : ''}
               \${job.official_notification_url ? \`<a href="\${job.official_notification_url}" target="_blank" class="btn-notice-secondary">📄 Official Notification PDF</a>\` : ''}
               <button class="btn-copy" onclick="copyJobSummary(\${job.id})">📋 Copy</button>
+              <button class="btn-mark-applied \${userAction === 'applied' ? 'active' : ''}" onclick="toggleUserAction(\${job.id}, 'applied')">\${userAction === 'applied' ? '✅ Applied' : '☑️ Mark Applied'}</button>
+              <button class="btn-mark-dismiss" onclick="toggleUserAction(\${job.id}, 'dismissed')">\${userAction === 'dismissed' ? '↩️ Restore' : '🙈 Dismiss'}</button>
             </div>
             <div class="detected-timestamp">
               Detected: \${job.date_first_detected || 'N/A'}
@@ -1639,7 +1709,11 @@ async function generateDashboardHtml(jobs, stats) {
       const resetBtn = document.getElementById('btnResetFilters');
       if (resetBtn) resetBtn.style.display = isFiltered ? 'inline-flex' : 'none';
 
+      const actionsMap = getUserActions();
       let filtered = allJobs.filter(j => {
+        // Hide dismissed cards unless explicitly toggled on
+        if (!includeDismissed && actionsMap[String(j.id)] === 'dismissed') return false;
+
         // Portal Source Filter
         if (activePortal !== 'all' && j.portal_id !== activePortal) return false;
 

@@ -1,6 +1,7 @@
 {
   "gemini": {
     "model": "gemini-3.8-flash",
+    "prompt_file": "prompt_v2.txt",
     "daily_limit": 1400,
     "rpm_limit": 15,
     "request_delay_ms": 4500,
@@ -10,9 +11,15 @@
   },
   "pipeline": {
     "verify_keywords_skip": [
-      "admit card", "answer key", "result", "marks", "score card",
+      "admit card", "call letter", "hall ticket",
+      "answer key", "result", "marks", "score card", "merit list",
       "tender", "quotation", "expression of interest",
-      "minutes of meeting", "annual report"
+      "minutes of meeting", "annual report", "rejected list", "cancellation",
+      "amendment order", "hallmarking", "advisory committee", "executive committee",
+      "peer review committee", "gazette notification", "transfer order", "seniority list",
+      "roster", "guidelines and exemptions", "structure of",
+      "shortlisted candidate", "online interview for", "tentative schedule",
+      "syllabus for", "indicative notice"
     ],
     "verify_keywords_corrigendum": [
       "corrigendum", "addendum", "amendment", "erratum", "extension"

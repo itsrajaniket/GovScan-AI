@@ -64,7 +64,19 @@
   "work_experience": {
     "formal_documented": false,
     "skills": ["MERN", "React", "Node.js", "AI integrations"],
-    "note": "Some freelance/internship work without proof documents. Treat any post requiring years of experience as experience_required flag."
+    "note": "Some freelance/internship work without proof documents. Any post where experience is ESSENTIAL/MANDATORY must be marked Not Eligible."
+  },
+
+  "preferences_and_clarifications": {
+    "gate_score_valid": false,
+    "bed_degree": false,
+    "open_to_other_state_ur": true,
+    "strict_be_btech_without_equivalence": "reject",
+    "primary_regular_degrees": [
+      "M.Sc Electronics & Communication (78.88%, regular)",
+      "B.Sc (Hons) Physics (63.13%, regular)"
+    ],
+    "online_degrees_only_when_needed": "Do NOT flag online_degree_recognition when candidate qualifies via regular B.Sc Physics or regular M.Sc Electronics."
   },
 
   "employment_types_wanted": ["permanent", "contract", "project", "apprentice"],

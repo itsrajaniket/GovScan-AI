@@ -13,6 +13,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import dns from 'dns';
 import { fileURLToPath } from 'url';
 import { spawn, execSync } from 'child_process';
 import { getConfig } from '../core/config.js';
@@ -21,6 +22,24 @@ import { sendMessage, sendDocument } from '../core/telegram.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
+
+/**
+ * Wait briefly for network/DNS readiness (handles laptop wake-from-sleep Wi-Fi delays).
+ */
+async function waitForNetwork(maxAttempts = 4, delayMs = 15000) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await dns.promises.lookup('api.telegram.org');
+      return true;
+    } catch {
+      if (attempt < maxAttempts) {
+        console.log(`🌐 Network not ready yet (attempt ${attempt}/${maxAttempts}). Waiting ${delayMs / 1000}s...`);
+        await new Promise(r => setTimeout(r, delayMs));
+      }
+    }
+  }
+  return false;
+}
 
 // Helper to run a CLI script and capture output to log
 function runScript(scriptRelativePath, args = []) {
@@ -57,9 +76,18 @@ function runScript(scriptRelativePath, args = []) {
 }
 
 /**
- * Check source health table and send a warning if a source has had no updates for 7+ days.
+ * Check source health table and send a warning if an enabled source has had no updates for 7+ days.
  */
 async function checkSourcesHealth() {
+  const sourcesPath = path.join(ROOT, 'config', 'sources.json');
+  const enabledIds = new Set();
+  try {
+    const sourcesData = JSON.parse(fs.readFileSync(sourcesPath, 'utf8'));
+    for (const w of sourcesData.watchers || []) if (w.enabled) enabledIds.add(w.id);
+    for (const r of sourcesData.google_alerts_rss || []) if (r.enabled) enabledIds.add(r.id);
+    for (const a of sourcesData.aggregators || []) if (a.enabled) enabledIds.add(a.id);
+  } catch {}
+
   const db = await getDB();
   const rows = db.exec(`
     SELECT source_id, source_name, last_checked, last_found_items, consecutive_empty_checks
@@ -74,6 +102,7 @@ async function checkSourcesHealth() {
   const silentSources = [];
 
   for (const [id, name, lastChecked, lastFound, emptyChecks] of rows[0].values) {
+    if (enabledIds.size > 0 && !enabledIds.has(id)) continue; // Ignore disabled sources (e.g. ncs)
     if (lastFound) {
       const lastFoundDate = new Date(lastFound);
       if (now - lastFoundDate > sevenDaysMs) {
@@ -92,7 +121,11 @@ async function checkSourcesHealth() {
       alertMsg += `• <b>${s.name}</b> (${s.daysSilent} days silent)\n`;
     }
     alertMsg += `\n<i>Please check career pages in config/sources.json if vacancies are expected.</i>`;
-    await sendMessage(alertMsg);
+    try {
+      await sendMessage(alertMsg);
+    } catch (msgErr) {
+      console.warn(`⚠️ Source health Telegram alert skipped: ${msgErr.message}`);
+    }
   }
 }
 
@@ -119,6 +152,13 @@ async function main() {
   console.log('\n' + '='.repeat(65));
   console.log(`🚀 GovScan AI — Daily Automated Run Started [${new Date().toISOString()}]`);
   console.log('='.repeat(65) + '\n');
+
+  const isOnline = await waitForNetwork();
+  if (!isOnline) {
+    console.warn('📴 Offline: No internet/DNS connectivity detected after retries. Skipping today\'s automated run cleanly.');
+    logStream.end();
+    return;
+  }
 
   try {
     // Step 1: Run Reminders & Missed Jobs Handler

@@ -5,7 +5,7 @@
 
 import https from 'https';
 import * as cheerio from 'cheerio';
-import { verifyNoticeCandidate } from './verify.js';
+import { verifyNoticeCandidate, pickPreferredNoticeUrl } from './verify.js';
 
 const agent = new https.Agent({ rejectUnauthorized: false });
 
@@ -48,8 +48,8 @@ export async function extractOfficialLinksFromSarkariPage(pageUrl) {
       if (text.includes('Download Notification') || text.includes('Notification')) {
         $(row).find('a').each((_, a) => {
           const h = $(a).attr('href');
-          if (h && (h.toLowerCase().includes('.pdf') || h.includes('http')) && !h.includes('sarkariresult.com')) {
-            notificationPdfUrl = h;
+          if (h && !h.includes('sarkariresult.com')) {
+            notificationPdfUrl = pickPreferredNoticeUrl(notificationPdfUrl, h);
           }
         });
       }
