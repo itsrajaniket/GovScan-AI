@@ -129,21 +129,21 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
   - *Technical:* Computes SHA-256 hashes of career page DOM sections using `cheerio` and compares them against stored state in SQLite. Extracts all anchor links within target table rows.
   - *User Experience:* Automatically flags new notifications from premier bodies (ISRO, CDAC, BEL, DRDO, ECIL, BARC) only when genuine site changes occur.
   - *Implementation:* `src/core/watcher.js`
-- **Dynamic Year Cutoff & Depth Limiter** 🆕
-  - *Technical:* Rejects notices with explicit calendar years older than `currentYear - 1` (e.g., `< 2025` in 2026) and caps page link traversal to the top 25 newest items per page.
-  - *User Experience:* Stops ancient archive circulars (2012–2023) from cluttering the pipeline or burning API quotas.
+- **Dynamic Year Cutoff, Stub Gate & Depth Limiter** 🆕
+  - *Technical:* Rejects notices with explicit calendar years older than `currentYear - 1` (e.g., `< 2025` in 2026), blocks empty JS registration portals (`cdn.digialm.com`, `/eforms/`), syllabi (`/syllabus/`), press notes, shortlists, and tentative calendars via `verifyNoticeCandidate()`, and caps watcher traversal to the top 25 newest items per page.
+  - *User Experience:* Stops ancient archive circulars (2012–2023), exam syllabi, and blank login portals from cluttering the dashboard or spending API quotas.
   - *Implementation:* `src/core/verify.js`, `src/core/watcher.js`
 - **Sarkari Result & Aggregator Feed Indexer** 🆕
-  - *Technical:* Scrapes latest listings from aggregator tables (`sarkariresult.com/latestjob/`, FreeJobAlert, IndGovtJobs), traverses intermediate summary pages, and resolves the underlying `.gov.in` / PSU primary recruitment document.
-  - *User Experience:* Casts a wide net across state PSCs, banking institutions, and central boards without relying on unverified third-party summaries.
-  - *Implementation:* `src/core/sarkari-result.js`, `src/core/aggregators.js`
+  - *Technical:* Scrapes latest listings from aggregator tables (`sarkariresult.com/latestjob/`, FreeJobAlert, IndGovtJobs), traverses intermediate summary pages, and uses `pickPreferredNoticeUrl()` to prioritize direct `.gov.in` / PSU `.pdf` files over HTML link banners.
+  - *User Experience:* Casts a wide net across state PSCs, banking institutions, and central boards while resolving official primary recruitment PDFs.
+  - *Implementation:* `src/core/sarkari-result.js`, `src/core/aggregators.js`, `src/core/verify.js`
 
 ### Document processing & text extraction
 
-- **Adaptive Multi-Format Text Extractor** ⭐
-  - *Technical:* Inspects document magic bytes and MIME headers. Routes digital PDFs to `pdf-parse`, Microsoft Word files to `mammoth`, and web circulars to `cheerio`. Scanned image PDFs are prepared for Gemini native vision.
-  - *User Experience:* Transparently processes notifications whether published as high-density PDFs, legacy DOCX files, or plain HTML tables.
-  - *Implementation:* `src/core/pdf-handler.js`
+- **Adaptive Multi-Format Extractor & 1-Hop PDF Resolver** ⭐
+  - *Technical:* Inspects magic bytes and MIME headers (`detectMagicFormat`) to classify PDF, JPEG/PNG poster images (`image/jpeg`, `image/png`), DOCX (`mammoth`), and HTML (`cheerio` with nav/footer stripping). Automatically follows 1-hop embedded `.pdf` links on official wrapper pages (`embeddedPdfUrl`) and drops empty JS portal shells (`< 250` chars) prior to AI calls.
+  - *User Experience:* Seamlessly reads digital PDFs, scanned/image advertisements, Word notices, and ISRO/AAI HTML notice pages without false 400 errors or wasted calls.
+  - *Implementation:* `src/core/pdf-handler.js`, `src/cli/discover.js`
 - **Document Hash Deduplication**
   - *Technical:* Generates SHA-256 hashes of downloaded buffers prior to disk persistence and checks the SQLite `jobs.pdf_hash` index.
   - *User Experience:* Eliminates duplicate processing when an organization posts the same notification across multiple sub-domains.
@@ -151,10 +151,10 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
 
 ### AI-driven eligibility verification
 
-- **Structured Gemini Clause-by-Clause Evaluation** ⭐
-  - *Technical:* Transmits extracted notice text alongside `config/profile.json` and `config/prompt.txt` to Google Gemini. Instructs the model to output a strict JSON array conforming to the schema.
-  - *User Experience:* Accurately extracts post title, post code, pay scale, vacancies, category-relaxed age cutoff, and quotes the exact page and clause number from the official PDF.
-  - *Implementation:* `src/core/gemini.js`, `config/prompt.txt`
+- **Versioned Precision Eligibility Evaluator (`prompt_v2.txt`)** ⭐
+  - *Technical:* Combines extracted notice text with `config/profile.json` and active prompt (`config/prompt_v2.txt`, hot-swappable via `config/settings.json` with legacy `config/prompt.txt` preserved). Enforces regular-vs-online degree separation, hard-rejects mandatory experience, exceeded age, missing GATE/B.Ed, and strict B.E./B.Tech-only posts without equivalence clauses, and respects `open_to_other_state_ur`.
+  - *User Experience:* Dramatically reduces false-positive `Manual Review` items while preserving clean clause-by-clause quotations, page numbers, and soft informational warnings.
+  - *Implementation:* `src/core/gemini.js`, `src/core/config.js`, `config/prompt_v2.txt`, `config/prompt.txt`
 - **Daily Rate Limiting & Safety Counter** 🆕
   - *Technical:* Enforces a local safety threshold (`GEMINI_DAILY_LIMIT=1400`, below the 1500 free-tier limit) tracked via atomic writes to `data/.api_counter.json`.
   - *User Experience:* Prevents sudden 429 quota exhaustion; pauses discovery gracefully when the daily limit is reached and resumes on the next calendar day.
@@ -167,8 +167,8 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
 ### Storage, reporting & presentation
 
 - **2-Column Responsive Executive Dashboard** 🆕
-  - *Technical:* Generates a self-contained static HTML file (`data/dashboard.html` / `docs/index.html`) featuring CSS grid auto-fill layout, 3-way view switcher (`Grid (2-Col)`, `Full Width`, `Timeline`), and real-time reactive JS search.
-  - *User Experience:* Scans opportunities in under 3 seconds with a compact Spec Pad (Deadline, Pay, Posts, Fee), formatted warning tags, and clean fee presentation.
+  - *Technical:* Generates a self-contained static HTML file (`data/dashboard.html` / `docs/index.html`) featuring CSS grid auto-fill layout, 3-way view switcher (`Grid (2-Col)`, `Full Width`, `Timeline`), real-time reactive JS search, and `localStorage`-persisted card tracking (`☑️ Mark Applied` / `🙈 Dismiss` with `🙈 Show Dismissed` drawer toggle).
+  - *User Experience:* Scans opportunities in under 3 seconds with a compact Spec Pad (Deadline, Pay, Posts, Fee), formatted warning tags, clean fee tooltips, and one-click application/dismiss tracking on both desktop and GitHub Pages.
   - *Implementation:* `src/cli/dashboard.js`
 - **Categorized 4-Tab Excel Workbook** ⭐
   - *Technical:* Compiles SQLite records into an Excel binary workbook with custom column widths, text wrap, and auto-filters across 4 dedicated sheets (`1_Ready_To_Apply`, `2_Manual_Review`, `3_Expired_Deadlines`, `4_All_Jobs_Archive`).
@@ -182,8 +182,8 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
 ### Master daily automation & Git sync
 
 - **End-to-End Autonomous Pipeline (`daily-run.js`)** ⭐
-  - *Technical:* Orchestrates reminders, source audits, discovery, dashboard generation, Excel export, Telegram dispatch, and automated Git synchronization sequentially.
-  - *User Experience:* Runs completely unattended via Windows Task Scheduler every morning at 08:30 AM.
+  - *Technical:* Verifies DNS/network readiness (`waitForNetwork` with retries for laptop wake-ups), runs enabled-only source health audits (`config/sources.json`), executes discovery, regenerates the dashboard and Excel workbook, dispatches Telegram updates, and triggers automated Git sync.
+  - *User Experience:* Runs completely unattended via Windows Task Scheduler every morning at 08:30 AM without failing on brief Wi-Fi reconnect delays or disabled portals.
   - *Implementation:* `src/cli/daily-run.js`, `scripts/setup-task-scheduler.ps1`
 - **Automated Daily GitHub Pages Sync** 🆕
   - *Technical:* Inspects `git status --porcelain docs/`, stages changes, commits with an automated timestamp message, and pushes to `origin/main`.
@@ -249,9 +249,10 @@ GovScan AI/
 ├── STATE.md                            # Operational state, task tracking, and milestone log
 │
 ├── config/                             # User profiles, system prompts, and source definitions
-│   ├── profile.json                    # Candidate academic, demographic, and reservation profile
-│   ├── prompt.txt                      # System instructions and few-shot examples for Gemini
-│   ├── settings.json                   # Pipeline thresholds, official domains, and alert rules
+│   ├── profile.json                    # Candidate academic, demographic, and preference profile
+│   ├── prompt.txt                      # Original baseline Gemini prompt (preserved for rollback)
+│   ├── prompt_v2.txt                   # Active high-precision Gemini eligibility prompt
+│   ├── settings.json                   # Pipeline thresholds, active prompt selector, and alert rules
 │   └── sources.json                    # Career portal watchers and aggregator feed configurations
 │
 ├── data/                               # Local storage and persistent database assets
@@ -304,9 +305,10 @@ GovScan AI/
 ### 7c. Directory and file reference
 
 - `📁 config/`: Contains all declarative configurations. Modifying files here customizes behavior without changing code.
-  - `📄 config/profile.json`: Defines candidate degrees, percentage/CGPA, passing year, category, domicile, and constraints.
-  - `📄 config/prompt.txt`: The system prompt sent to Gemini instructing strict schema enforcement and quota citation.
-  - `📄 config/settings.json`: Operational settings including official domain suffixes, non-job keywords, and alert thresholds.
+  - `📄 config/profile.json`: Defines candidate degrees, percentage/CGPA, passing year, category, domicile, and matching preferences.
+  - `📄 config/prompt_v2.txt`: Active precision Gemini prompt separating hard disqualifiers, online-vs-regular degrees, and stub notices.
+  - `📄 config/prompt.txt`: Preserved original baseline Gemini prompt for instant 1-line rollback.
+  - `📄 config/settings.json`: Operational settings including `prompt_file`, official domain suffixes, non-job keywords, and alert thresholds.
   - `📄 config/sources.json`: Active recruitment URLs, CSS selectors, and aggregator endpoints.
 - `📁 data/`: The local persistent state store.
   - `📄 data/govscan.sqlite`: Pure WebAssembly SQLite database holding all discovered vacancies and evaluation results.
@@ -416,7 +418,7 @@ User runs: npm run add -- "https://cdac.in/careers/advt-12-2026.pdf"
     │
     ▼
 5. Gemini LLM Evaluation (`src/core/gemini.js`)
-   - Constructs prompt combining `config/profile.json`, `config/prompt.txt`, and extracted text.
+   - Constructs prompt combining `config/profile.json`, active prompt (`config/prompt_v2.txt`), and extracted text.
    - Dispatches payload to Gemini API model.
    - Increments API counter via `incrementCounter()`.
     │
@@ -457,6 +459,7 @@ GovScan AI operates as an autonomous local Node.js CLI daemon and batch automati
 
 | API | File | How used here | Why chosen |
 | :--- | :--- | :--- | :--- |
+| **Web Storage API** (`localStorage`) | `src/cli/dashboard.js` | Persists per-job `applied` and `dismissed` actions (`govscan_user_actions`) client-side | Enables persistent tracking on both offline `file://` HTML files and static GitHub Pages without a backend server. |
 | **Clipboard API** (`navigator.clipboard.writeText`) | `src/cli/dashboard.js` | One-click copying of job title, advt number, deadline, and portal links | Provides instant clipboard copy with zero external JS library dependencies. Includes textarea fallback for non-secure contexts. |
 | **URL API / Location** (`window.location.href`) | `src/cli/dashboard.js` | Direct file download triggering for generated Excel workbook (`../exports/*.xlsx`) | Triggers native browser download dialogs for local file assets without backend routing. |
 | **HTML5 Template Literals** | `src/cli/dashboard.js` | Reactive rendering of 2-column card grid and timeline buckets | Delivers sub-millisecond client-side DOM updates without virtual DOM runtime overhead (React/Vue). |
@@ -679,6 +682,16 @@ Edit `config/settings.json` to change alert tiers or reminder schedules:
 }
 ```
 
+### 5. Switch or Roll Back Eligibility Prompt
+Edit `config/settings.json` to switch between `prompt_v2.txt` and the original `prompt.txt`:
+```json
+// Active high-signal prompt:
+"prompt_file": "prompt_v2.txt"
+
+// Roll back to baseline prompt:
+"prompt_file": "prompt.txt"
+```
+
 ---
 
 ## 14. Known limitations and troubleshooting
@@ -719,6 +732,9 @@ Edit `config/settings.json` to change alert tiers or reminder schedules:
 - [x] Targeted Telegram alerts with scannable countdown badges and daily document dispatch.
 - [x] Dynamic historical year gate rejecting pre-2025 archive notices.
 - [x] Automated daily GitHub Pages deployment via `daily-run.js`.
+- [x] Versioned precision eligibility prompt (`prompt_v2.txt`) with 1-line rollback and profile preference rules.
+- [x] Image poster detection (`.jpg`/`.png`), `cheerio` HTML cleanup, 1-hop wrapper PDF follow, and offline wake-up network retries.
+- [x] Client-side `☑️ Mark Applied` and `🙈 Dismiss` tracking persisted in `localStorage`.
 - [ ] Optical Character Recognition (OCR) fallback for low-resolution scanned gazette PDFs.
 - [ ] Direct application portal pre-filling integration via browser helper sidecar.
 - [ ] Push notification integration for desktop native notification center.
