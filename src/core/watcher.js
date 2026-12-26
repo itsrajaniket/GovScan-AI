@@ -72,15 +72,18 @@ export async function checkSource(source) {
     const seenUrls = new Set();
 
     if (changed) {
-      // Extract unique links inside the target area (limit to top 25 unique links to avoid scanning 10-year archives)
-      const anchors = targetArea.find('a');
-      anchors.each((_, a) => {
-        if (notices.length >= 25) return;
+      // Extract unique links inside the target area (support bottom-up tables via reverse_anchors)
+      let anchorElems = targetArea.find('a').get();
+      if (source.reverse_anchors) {
+        anchorElems = anchorElems.reverse();
+      }
+      for (const a of anchorElems) {
+        if (notices.length >= 25) break;
         const $a = $(a);
         const href = $a.attr('href');
         const text = $a.text().replace(/\s+/g, ' ').trim();
         // Extract row / block context to catch annual reports, dates, or historical years in the table row
-        const rowContext = $a.closest('tr, li, .item, .card').text().replace(/\s+/g, ' ').trim();
+        const rowContext = $a.closest('tr, li, .item, .card, .views-row, .update-item').text().replace(/\s+/g, ' ').trim();
         const contextualText = rowContext && rowContext.length > text.length ? `${text} - ${rowContext}` : text;
 
         if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
@@ -88,9 +91,9 @@ export async function checkSource(source) {
           try {
             fullUrl = new URL(href, source.career_url).href;
           } catch {
-            return;
+            continue;
           }
-          if (seenUrls.has(fullUrl)) return;
+          if (seenUrls.has(fullUrl)) continue;
           seenUrls.add(fullUrl);
 
           // Verify if it's a vacancy link
@@ -107,7 +110,7 @@ export async function checkSource(source) {
             });
           }
         }
-      });
+      }
     }
 
     // Update source health

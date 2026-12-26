@@ -94,7 +94,7 @@ export function verifyNoticeCandidate(text = '', url = '') {
 
   const skipKeywords = config.settings?.pipeline?.verify_keywords_skip || [
     'admit card', 'call letter', 'hall ticket',
-    'answer key', 'result', 'marks', 'score card', 'merit list',
+    'answer key', 'result', 'marks', 'score card', 'merit list', 'list of selected', 'candidates selected', 'information handout',
     'tender', 'quotation', 'expression of interest', 'eoi',
     'minutes of meeting', 'annual report', 'rejected list', 'cancellation',
     'amendment order', 'hallmarking', 'advisory committee', 'executive committee',
@@ -168,7 +168,9 @@ export function verifyNoticeCandidate(text = '', url = '') {
     'recruitment', 'engagement', 'vacancy', 'vacancies', 'advertisement',
     'advt', 'notification', 'project engineer', 'scientist', 'technical assistant',
     'apprentice', 'officer', 'assistant', 'walk-in', 'contract basis', 'applications are invited',
-    'online form', 'post', 'trainee', 'faculty', 'executive', 'engineer'
+    'online form', 'post', 'trainee', 'faculty', 'executive', 'engineer',
+    'grade a', 'grade b', 'grade-a', 'grade-b', 'manager', 'specialist',
+    'rbi', 'nabard', 'sebi', 'pfrda', 'irdai', 'ifsca', 'nps', 'fci', 'sidbi', 'ibps'
   ];
 
   const matchedPositive = vacancyKeywords.some(kw => fullNormalized.includes(kw));

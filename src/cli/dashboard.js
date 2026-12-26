@@ -159,6 +159,33 @@ function getPortalSource(job) {
   if (url.includes('ssc.gov.in') || org.includes('staff selection')) {
     return { id: 'ssc', name: 'SSC Selection Posts', icon: '📝' };
   }
+  if (url.includes('rbi.org.in') || org.includes('reserve bank of india')) {
+    return { id: 'rbi', name: 'RBI Grade B / Careers', icon: '🏦' };
+  }
+  if (url.includes('sebi.gov.in') || org.includes('sebi') || org.includes('securities and exchange board')) {
+    return { id: 'sebi', name: 'SEBI Regulatory Portal', icon: '📈' };
+  }
+  if (url.includes('nabard.org') || org.includes('nabard')) {
+    return { id: 'nabard', name: 'NABARD Careers', icon: '🌾' };
+  }
+  if (url.includes('pfrda.org.in') || org.includes('pfrda')) {
+    return { id: 'pfrda', name: 'PFRDA Grade A', icon: '🛡️' };
+  }
+  if (url.includes('npstrust.org.in') || org.includes('nps trust')) {
+    return { id: 'npstrust', name: 'NPS Trust', icon: '💼' };
+  }
+  if (url.includes('irdai.gov.in') || org.includes('irdai')) {
+    return { id: 'irdai', name: 'IRDAI Insurance Regulator', icon: '🛡️' };
+  }
+  if (url.includes('ifsca.gov.in') || org.includes('ifsca')) {
+    return { id: 'ifsca', name: 'IFSCA Authority', icon: '🌐' };
+  }
+  if (url.includes('fci.gov.in') || org.includes('food corporation of india')) {
+    return { id: 'fci', name: 'FCI Recruitment', icon: '🌾' };
+  }
+  if (url.includes('sidbi.in') || org.includes('sidbi') || url.includes('nhb.org.in') || url.includes('eximbankindia.in') || url.includes('ibps.in')) {
+    return { id: 'banking_dfi', name: 'DFI / Banking Regulators', icon: '🏛️' };
+  }
 
   return { id: 'other', name: 'Direct Official Notice', icon: '📄' };
 }

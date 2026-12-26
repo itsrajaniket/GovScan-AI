@@ -12,7 +12,7 @@
   "pipeline": {
     "verify_keywords_skip": [
       "admit card", "call letter", "hall ticket",
-      "answer key", "result", "marks", "score card", "merit list",
+      "answer key", "result", "marks", "score card", "merit list", "list of selected", "candidates selected", "information handout",
       "tender", "quotation", "expression of interest",
       "minutes of meeting", "annual report", "rejected list", "cancellation",
       "amendment order", "hallmarking", "advisory committee", "executive committee",
@@ -25,13 +25,18 @@
       "corrigendum", "addendum", "amendment", "erratum", "extension"
     ],
     "official_domains": [
-      ".gov.in", ".nic.in", ".ac.in", ".res.in",
+      ".gov.in", ".nic.in", ".ac.in", ".res.in", ".org.in",
       ".cdac.in", ".isro.gov.in", ".drdo.gov.in",
       ".bel-india.in", ".bhel.in", ".ecil.co.in",
       ".aai.aero", ".sameer.gov.in", ".barc.gov.in",
       ".ceeri.res.in", ".csio.res.in", ".ncs.gov.in",
       ".nielit.gov.in", ".bis.gov.in", ".stpi.in",
-      ".bank.in", ".ibps.in"
+      ".bank.in", ".ibps.in",
+      ".rbi.org.in", ".nabard.org", ".pfrda.org.in",
+      ".sebi.gov.in", ".npstrust.org.in", ".fci.gov.in",
+      ".irdai.gov.in", ".ifsca.gov.in", ".sidbi.in",
+      ".nhb.org.in", ".eximbankindia.in", ".ecgc.in",
+      ".licindia.in", ".newindia.co.in", ".uiic.co.in"
     ]
   },
   "telegram": {

@@ -118,6 +118,106 @@
       "enabled": false,
       "tier_hint": 2,
       "notes": "Disabled: Portal homepage contains registration service links rather than direct vacancy notifications. Re-enable when specific sector search URL is provided."
+    },
+    {
+      "id": "sebi",
+      "name": "SEBI (Securities and Exchange Board of India)",
+      "career_url": "https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes",
+      "css_selector": "table",
+      "reverse_anchors": true,
+      "enabled": true,
+      "tier_hint": 2,
+      "notes": "Tracks SEBI Grade A (General, IT, Research streams) and Officer recruitments. Table lists newest items at the bottom."
+    },
+    {
+      "id": "pfrda",
+      "name": "PFRDA (Pension Fund Regulatory & Development Authority)",
+      "career_url": "https://www.pfrda.org.in/web/pfrda/vacancies",
+      "css_selector": "li.update-item, .update-content",
+      "enabled": true,
+      "tier_hint": 2,
+      "notes": "Tracks PFRDA Officer Grade A (Assistant Manager - General, IT, Research streams)."
+    },
+    {
+      "id": "npstrust",
+      "name": "NPS Trust (National Pension System Trust)",
+      "career_url": "https://npstrust.org.in/career-vacancies",
+      "css_selector": ".views-row, table",
+      "enabled": true,
+      "tier_hint": 2,
+      "notes": "Tracks NPS Trust Officer Grade A, Grade B, and IT/Specialist positions."
+    },
+    {
+      "id": "nhb",
+      "name": "NHB (National Housing Bank)",
+      "career_url": "https://www.nhb.org.in/oppurtunitiesnhb/",
+      "css_selector": "main, .content, article, table",
+      "enabled": true,
+      "tier_hint": 2,
+      "notes": "Tracks NHB Assistant Manager (Scale I), Specialist IT, and Officer recruitments."
+    },
+    {
+      "id": "exim_bank",
+      "name": "India EXIM Bank",
+      "career_url": "https://www.eximbankindia.in/careers",
+      "css_selector": "main, .view-content, .content, table",
+      "enabled": true,
+      "tier_hint": 2,
+      "notes": "Tracks EXIM Bank Management Trainee (MT), Deputy Manager (IT), and Specialist positions."
+    },
+    {
+      "id": "ibps",
+      "name": "IBPS (Banking PO / SO / RRB / Clerk)",
+      "career_url": "https://www.ibps.in/",
+      "css_selector": "main, .content, article, ul",
+      "enabled": true,
+      "tier_hint": 3,
+      "notes": "Tracks IBPS CRP PO, SO (IT Officer), Clerk, RRB, and regulatory exam portals."
+    },
+    {
+      "id": "rbi",
+      "name": "RBI (Reserve Bank of India)",
+      "career_url": "https://opportunities.rbi.org.in/Scripts/vacancies.aspx",
+      "css_selector": ".tablebg, table, #content",
+      "enabled": false,
+      "tier_hint": 2,
+      "notes": "Disabled static HTML watcher: RBI opportunities portal uses Akamai/ASP.NET session rendering; tracked reliably via Sarkari Result & FreeJobAlert indexers."
+    },
+    {
+      "id": "nabard",
+      "name": "NABARD (Grade A & Grade B)",
+      "career_url": "https://www.nabard.org/careers-notices1.aspx?cid=693&id=26",
+      "css_selector": "table, .content, main",
+      "enabled": false,
+      "tier_hint": 2,
+      "notes": "Disabled direct watcher: nabard.org times out for automated headless fetches behind WAF; NABARD Grade A/B notifications are tracked via Sarkari Result & FreeJobAlert."
+    },
+    {
+      "id": "irdai",
+      "name": "IRDAI (Grade A - Assistant Manager)",
+      "career_url": "https://irdai.gov.in/vacancies",
+      "css_selector": "table, .content, main",
+      "enabled": false,
+      "tier_hint": 2,
+      "notes": "Disabled direct watcher: irdai.gov.in blocks static requests with HTTP 504/empty body; IRDAI Grade A notifications are tracked via Sarkari Result & FreeJobAlert."
+    },
+    {
+      "id": "ifsca",
+      "name": "IFSCA (Grade A - Assistant Manager)",
+      "career_url": "https://ifsca.gov.in/Career",
+      "css_selector": "table, .content, main",
+      "enabled": false,
+      "tier_hint": 2,
+      "notes": "Disabled direct watcher: IFSCA renders vacancy rows client-side via JavaScript; IFSCA Grade A is tracked via Sarkari Result & FreeJobAlert."
+    },
+    {
+      "id": "fci",
+      "name": "FCI (Food Corporation of India - Manager / AG)",
+      "career_url": "https://fci.gov.in/personnel.php?view=13",
+      "css_selector": "table, .content, main",
+      "enabled": false,
+      "tier_hint": 3,
+      "notes": "Disabled direct watcher: FCI renders notices dynamically; FCI Category I/II/III recruitments are tracked via Sarkari Result & FreeJobAlert."
     }
   ],
 
@@ -142,16 +242,16 @@
       "name": "Sarkari Result Latest Jobs",
       "index_url": "https://www.sarkariresult.com/latestjob/",
       "enabled": true,
-      "limit": 15,
+      "limit": 25,
       "notes": "Scrapes latest job postings to discover official government notification PDFs and apply portals."
     },
     {
       "id": "freejobalert",
-      "name": "FreeJobAlert Technical & Engineering Feed",
+      "name": "FreeJobAlert Technical, Regulatory & Graduate Feed",
       "index_url": "https://www.freejobalert.com/latest-notifications/",
       "enabled": true,
-      "limit": 15,
-      "notes": "Broadest index of state and central engineering, PSU, banking, and scientific vacancies (captures SSC, Railways, BPSC, and MPPSC)."
+      "limit": 25,
+      "notes": "Broadest index of state and central engineering, PSU, regulatory (RBI/NABARD/SEBI/PFRDA/IRDAI/IFSCA/NPS), banking, and FCI vacancies."
     },
     {
       "id": "indgovtjobs",
@@ -165,13 +265,19 @@
 
   "expansion_coverage": {
     "monitored_via_aggregators": [
-      "Staff Selection Commission (SSC Scientific Assistant / IMD)",
-      "Railways RRB (Junior Engineer - Electronics & Telecommunication)",
-      "Bihar Public Service Commission (BPSC Polytechnic / Assistant Professor)",
-      "Madhya Pradesh State Electronics Development Corp (MPSEDC / MPOnline)",
-      "Central Universities & IIT/NIT non-teaching technical cadres"
+      "RBI Grade B & RBI Assistant (opportunities.rbi.org.in)",
+      "NABARD Grade A & Grade B (RDBS / General / IT)",
+      "SEBI Grade A (General, IT & Research)",
+      "PFRDA Grade A & NPS Trust Grade A / Grade B",
+      "IRDAI Grade A & IFSCA Grade A (Assistant Manager)",
+      "FCI Recruitment (Manager & Assistant Grade III - Technical / General)",
+      "SIDBI Grade A / Grade B, NHB Assistant Manager, EXIM Bank MT, ECGC PO",
+      "Insurance Officers: LIC AAO, NIACL AO, UIIC AO, OICL AO",
+      "Staff Selection Commission (SSC CGL, SSC Scientific Assistant / IMD)",
+      "Railways RRB (Junior Engineer - Electronics & Telecommunication, NTPC)",
+      "State PSCs (BPSC, UPPSC, MPPSC) & Central Universities"
     ],
-    "notes": "State PSCs (BPSC/MPPSC) frequently use IP geofences, SSL legacy renegotiation, or Captcha that block direct machine scrapers; aggregator feeds reliably extract and supply verified official PDF links."
+    "notes": "Portals using WAF, Captcha, or JavaScript SPAs (RBI, NABARD, IRDAI, IFSCA, FCI, AAI) are tracked automatically via increased-depth aggregator feeds (25 items/run) while direct HTML portals (SEBI, PFRDA, NPS Trust, NHB, EXIM, IBPS, ISRO, DRDO, CDAC, BIS, BARC) are watched natively."
   },
 
   "health_check": {

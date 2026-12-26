@@ -114,13 +114,16 @@ export async function fetchFreeJobAlertNotices(limit = 10) {
     const link = $(row).find('a').attr('href');
 
     if (link && link.includes('freejobalert.com') && !link.includes('#')) {
-      // Prioritize technical, scientific, engineering, assistant, officer, and graduate posts
+      // Prioritize technical, scientific, regulatory (Grade A/B), banking, insurance, and general graduate posts
       const lower = text.toLowerCase();
-      const isTechRelevant = lower.includes('engineer') || lower.includes('scientist') ||
-        lower.includes('technical') || lower.includes('assistant') ||
-        lower.includes('officer') || lower.includes('graduate') ||
-        lower.includes('electronics') || lower.includes('physics') ||
-        lower.includes('trainee') || lower.includes('project');
+      const targetKeywords = [
+        'engineer', 'scientist', 'technical', 'assistant', 'officer', 'graduate',
+        'electronics', 'physics', 'trainee', 'project', 'manager', 'specialist',
+        'grade a', 'grade b', 'grade-a', 'grade-b',
+        'rbi', 'nabard', 'pfrda', 'sebi', 'nps', 'fci', 'irdai', 'ifsca',
+        'sidbi', 'nhb', 'exim', 'ecgc', 'ibps', 'lic', 'niacl', 'uiic', 'ssc'
+      ];
+      const isTechRelevant = targetKeywords.some(kw => lower.includes(kw));
 
       if (isTechRelevant && !candidatePosts.some(p => p.url === link)) {
         candidatePosts.push({ title: text, url: link });
