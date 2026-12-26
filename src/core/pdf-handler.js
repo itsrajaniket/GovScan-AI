@@ -212,9 +212,10 @@ const sslAgent = new https.Agent({ rejectUnauthorized: false });
  */
 export async function downloadNotice(url, noticesDir) {
   const fetch = (await import('node-fetch')).default;
+  const isHttps = url.toLowerCase().startsWith('https://');
 
   const response = await fetch(url, {
-    agent: sslAgent,
+    ...(isHttps ? { agent: sslAgent } : {}),
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       'Accept': 'text/html,application/pdf,image/jpeg,image/png,application/xhtml+xml,*/*',

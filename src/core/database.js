@@ -218,7 +218,7 @@ export async function upsertJob(post) {
       // Save old values
       const oldData = db.exec(`SELECT * FROM jobs WHERE id = ?`, [existingId]);
       
-      // Update the job
+      // Update the job (coerce undefined to null so sql.js never throws on missing optional keys)
       db.run(`
         UPDATE jobs SET
           post_name = ?, employment_type = ?, tier = ?, status = ?,
@@ -232,14 +232,14 @@ export async function upsertJob(post) {
           processing_status = 'completed', processing_error = NULL
         WHERE id = ?
       `, [
-        post.post_name, post.employment_type, post.tier, post.status,
-        normalizedAgeCutoff, post.max_age_for_my_category,
-        post.qualification_clause, post.page_number, flagsJson,
-        post.vacancies_count, post.pay, post.location, post.fee,
-        normalizedLastDate, post.official_notification_url, post.official_apply_url,
-        post.reasoning,
-        post.pdf_hash, post.gemini_model_used, post.tokens_used,
-        post.local_pdf_path || null,
+        post.post_name || 'Untitled Post', post.employment_type ?? 'other', post.tier ?? 2, post.status ?? 'Manual Review',
+        normalizedAgeCutoff ?? null, post.max_age_for_my_category ?? null,
+        post.qualification_clause ?? null, post.page_number ?? null, flagsJson,
+        post.vacancies_count ?? null, post.pay ?? null, post.location ?? null, post.fee ?? null,
+        normalizedLastDate ?? null, post.official_notification_url ?? null, post.official_apply_url ?? null,
+        post.reasoning ?? null,
+        post.pdf_hash ?? null, post.gemini_model_used ?? null, post.tokens_used ?? 0,
+        post.local_pdf_path ?? null,
         existingId,
       ]);
 
@@ -247,7 +247,7 @@ export async function upsertJob(post) {
       db.run(`
         INSERT INTO corrigenda (job_id, changes_summary, pdf_hash)
         VALUES (?, ?, ?)
-      `, [existingId, 'Content hash changed — possible corrigendum', post.pdf_hash]);
+      `, [existingId, 'Content hash changed — possible corrigendum', post.pdf_hash ?? null]);
 
       save();
       return { action: 'updated', id: existingId, corrigendum: true };
@@ -273,14 +273,14 @@ export async function upsertJob(post) {
       processing_status
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')
   `, [
-    post.organisation, post.advertisement_no || null, post.post_code || null,
-    post.post_name, post.employment_type, post.tier, post.status,
-    normalizedAgeCutoff, post.max_age_for_my_category,
-    post.qualification_clause, post.page_number, flagsJson,
-    post.vacancies_count, post.pay, post.location, post.fee,
-    normalizedLastDate, post.official_notification_url, post.official_apply_url,
-    post.reasoning, post.source_type || 'manual', post.local_pdf_path || null,
-    post.pdf_hash, post.gemini_model_used, post.tokens_used,
+    post.organisation || 'Unknown Organisation', post.advertisement_no ?? null, post.post_code ?? null,
+    post.post_name || 'Untitled Post', post.employment_type ?? 'other', post.tier ?? 2, post.status ?? 'Manual Review',
+    normalizedAgeCutoff ?? null, post.max_age_for_my_category ?? null,
+    post.qualification_clause ?? null, post.page_number ?? null, flagsJson,
+    post.vacancies_count ?? null, post.pay ?? null, post.location ?? null, post.fee ?? null,
+    normalizedLastDate ?? null, post.official_notification_url ?? null, post.official_apply_url ?? null,
+    post.reasoning ?? null, post.source_type ?? 'manual', post.local_pdf_path ?? null,
+    post.pdf_hash ?? null, post.gemini_model_used ?? null, post.tokens_used ?? 0,
   ]);
 
   const insertedId = db.exec(`SELECT last_insert_rowid()`)[0].values[0][0];

@@ -43,9 +43,9 @@
       "name": "AAI (Airports Authority of India)",
       "career_url": "https://www.aai.aero/en/careers/recruitment",
       "css_selector": "table, .view-content, main",
-      "enabled": true,
+      "enabled": false,
       "tier_hint": 1,
-      "notes": "Junior Executive (Air Traffic Control - Physics/Maths required) & Junior Executive (Electronics)."
+      "notes": "Disabled direct HTML watcher: AAI migrated to a React SPA (aai.aero.in) returning empty <div id='root'></div> to static fetchers. AAI vacancies continue to be discovered via Sarkari Result and FreeJobAlert aggregators."
     },
     {
       "id": "barc",
@@ -95,11 +95,11 @@
     {
       "id": "bis",
       "name": "BIS (Bureau of Indian Standards)",
-      "career_url": "https://www.bis.gov.in/career/recruitment/",
-      "css_selector": "table, .content, main",
+      "career_url": "https://www.bis.gov.in/career-opportunities/1961-2/?lang=en",
+      "css_selector": "table",
       "enabled": true,
       "tier_hint": 1,
-      "notes": "National standards body hiring Scientists and Technical Assistants in Electronics/Physics."
+      "notes": "National standards body hiring Scientists and Technical Assistants in Electronics/Physics (updated from legacy /career/recruitment/ URL)."
     },
     {
       "id": "bhel",

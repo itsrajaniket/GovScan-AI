@@ -51,6 +51,9 @@ export async function checkSource(source) {
     const html = await fetchPage(source.career_url);
     const $ = cheerio.load(html);
 
+    // Strip header/nav/footer chrome so site menus never eat the top-25 link budget
+    $('header, nav, footer, ul.menu, .navbar, .sidehoverbar, #myTopnavlist').remove();
+
     // Select the designated notice area or fallback to body/main if selector not found
     let targetArea = $(source.css_selector);
     if (targetArea.length === 0) {
@@ -66,11 +69,13 @@ export async function checkSource(source) {
 
     const changed = !storedHash || storedHash !== currentHash;
     const notices = [];
+    const seenUrls = new Set();
 
     if (changed) {
-      // Extract links inside the target area (limit to top 25 links to avoid scanning 10-year archives)
-      const anchors = targetArea.find('a').slice(0, 25);
+      // Extract unique links inside the target area (limit to top 25 unique links to avoid scanning 10-year archives)
+      const anchors = targetArea.find('a');
       anchors.each((_, a) => {
+        if (notices.length >= 25) return;
         const $a = $(a);
         const href = $a.attr('href');
         const text = $a.text().replace(/\s+/g, ' ').trim();
@@ -85,6 +90,8 @@ export async function checkSource(source) {
           } catch {
             return;
           }
+          if (seenUrls.has(fullUrl)) return;
+          seenUrls.add(fullUrl);
 
           // Verify if it's a vacancy link
           const check = verifyNoticeCandidate(contextualText, fullUrl);
@@ -92,7 +99,7 @@ export async function checkSource(source) {
             notices.push({
               source_id: source.id,
               source_name: source.name,
-              title: text || source.name + ' Notification',
+              title: (text && text.length > 10 ? text : rowContext.slice(0, 100)) || (source.name + ' Notification'),
               url: fullUrl,
               isCorrigendum: check.isCorrigendum,
               confidence: check.confidence,
