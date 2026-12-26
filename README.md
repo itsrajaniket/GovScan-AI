@@ -125,35 +125,39 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
 
 ### Multi-source discovery & portal scraping
 
-- **Portal Page Watchers (CSS Hashing)** ⭐
-  - *Technical:* Computes SHA-256 hashes of career page DOM sections using `cheerio` and compares them against stored state in SQLite. Extracts all anchor links within target table rows.
-  - *User Experience:* Automatically flags new notifications from premier bodies (ISRO, CDAC, BEL, DRDO, ECIL, BARC) only when genuine site changes occur.
-  - *Implementation:* `src/core/watcher.js`
+- **Portal Page Watchers (CSS Hashing + Bottom-Up Tables)** ⭐
+  - *Technical:* Strips navigation/header/footer/menu chrome with `cheerio`, computes SHA-256 hashes of clean content containers, deduplicates identical URLs (`View` / `Download`), and supports bottom-up ordered tables (`reverse_anchors`, used for SEBI). Monitors 17 enabled portals across science/PSUs (`ISRO, DRDO, CDAC, NIELIT, ECIL, BARC, SAMEER, BEL, CSIR-CEERI, BIS, BHEL`) and financial/banking regulators (`SEBI, PFRDA, NPS Trust, NHB, EXIM Bank, IBPS`).
+  - *User Experience:* Automatically detects new recruitment circulars across both scientific/PSU and financial/regulatory portals only when genuine content updates occur.
+  - *Implementation:* `src/core/watcher.js`, `config/sources.json`
+- **Google Alerts RSS Radar (7 Active Feeds)** 🆕
+  - *Technical:* Parses Atom/RSS feeds via `src/core/rss.js`, unwraps Google redirect URLs (`unwrapGoogleUrl`), checks approved `.gov.in` / `.org.in` / `.bank.in` / regulator domains, and filters notices. Runs 7 active feeds covering Regulatory Grade A/B (`RBI, NABARD, SEBI, PFRDA, IRDAI, IFSCA, NPS`), DFI/Insurance/FCI/SSC, Tech/CSIR, Direct Gov PDFs, and hidden `"Post Graduate degree in Electronics & Communication"` IT clauses.
+  - *User Experience:* Defeats Akamai/WAF timeouts and SPA blockers (on sites like RBI, NABARD, IRDAI, IFSCA, FCI) using Google's search index for ₹0.
+  - *Implementation:* `src/core/rss.js`, `config/sources.json`
 - **Dynamic Year Cutoff, Stub Gate & Depth Limiter** 🆕
-  - *Technical:* Rejects notices with explicit calendar years older than `currentYear - 1` (e.g., `< 2025` in 2026), blocks empty JS registration portals (`cdn.digialm.com`, `/eforms/`), syllabi (`/syllabus/`), press notes, shortlists, and tentative calendars via `verifyNoticeCandidate()`, and caps watcher traversal to the top 25 newest items per page.
+  - *Technical:* Rejects notices with explicit calendar years older than `currentYear - 1` (e.g., `< 2025` in 2026), blocks empty JS registration portals (`cdn.digialm.com`, `/eforms/`), syllabi (`/syllabus/`), press notes, selection lists (`list of selected`, `candidates selected`, `information handout`), shortlists, and tentative calendars via `verifyNoticeCandidate()`, and caps watcher traversal to top 25 unique items per page.
   - *User Experience:* Stops ancient archive circulars (2012–2023), exam syllabi, and blank login portals from cluttering the dashboard or spending API quotas.
   - *Implementation:* `src/core/verify.js`, `src/core/watcher.js`
 - **Sarkari Result & Aggregator Feed Indexer** 🆕
-  - *Technical:* Scrapes latest listings from aggregator tables (`sarkariresult.com/latestjob/`, FreeJobAlert, IndGovtJobs), traverses intermediate summary pages, and uses `pickPreferredNoticeUrl()` to prioritize direct `.gov.in` / PSU `.pdf` files over HTML link banners.
-  - *User Experience:* Casts a wide net across state PSCs, banking institutions, and central boards while resolving official primary recruitment PDFs.
+  - *Technical:* Scrapes latest listings (`limit: 25` on Sarkari Result & FreeJobAlert, `15` on IndGovtJobs) including regulatory/banking keywords (`RBI, NABARD, PFRDA, SEBI, IRDAI, IFSCA, NPS, FCI, SIDBI, NHB, EXIM, ECGC, LIC, NIACL, IBPS, SSC`), traverses intermediate summary pages, and uses `pickPreferredNoticeUrl()` to prioritize direct `.gov.in` / `.bank.in` `.pdf` files over HTML link banners.
+  - *User Experience:* Casts a wide net across state PSCs, banking/insurance bodies, FCI, and central boards while resolving official primary recruitment PDFs.
   - *Implementation:* `src/core/sarkari-result.js`, `src/core/aggregators.js`, `src/core/verify.js`
 
 ### Document processing & text extraction
 
 - **Adaptive Multi-Format Extractor & 1-Hop PDF Resolver** ⭐
-  - *Technical:* Inspects magic bytes and MIME headers (`detectMagicFormat`) to classify PDF, JPEG/PNG poster images (`image/jpeg`, `image/png`), DOCX (`mammoth`), and HTML (`cheerio` with nav/footer stripping). Automatically follows 1-hop embedded `.pdf` links on official wrapper pages (`embeddedPdfUrl`) and drops empty JS portal shells (`< 250` chars) prior to AI calls.
-  - *User Experience:* Seamlessly reads digital PDFs, scanned/image advertisements, Word notices, and ISRO/AAI HTML notice pages without false 400 errors or wasted calls.
+  - *Technical:* Inspects magic bytes and MIME headers (`detectMagicFormat`) to classify PDF, JPEG/PNG poster images (`image/jpeg`, `image/png`), DOCX (`mammoth`), and HTML (`cheerio` with nav/footer stripping). Attaches TLS agents strictly for `https://` requests (`http://` URLs download cleanly), follows 1-hop embedded `.pdf` links (`embeddedPdfUrl`), and drops empty JS portal shells (`< 250` chars) prior to AI calls.
+  - *User Experience:* Seamlessly reads digital PDFs, scanned/image advertisements, Word notices, and HTML notice pages without false protocol or 400 errors.
   - *Implementation:* `src/core/pdf-handler.js`, `src/cli/discover.js`
-- **Document Hash Deduplication**
-  - *Technical:* Generates SHA-256 hashes of downloaded buffers prior to disk persistence and checks the SQLite `jobs.pdf_hash` index.
-  - *User Experience:* Eliminates duplicate processing when an organization posts the same notification across multiple sub-domains.
+- **Document Hash Deduplication & Null-Safe Storage**
+  - *Technical:* Generates SHA-256 hashes of downloaded buffers prior to disk persistence, checks SQLite `jobs.pdf_hash`, and coerces optional schema bindings (`?? null`) in `upsertJob()`.
+  - *User Experience:* Eliminates duplicate evaluations across mirrored sub-domains and prevents SQLite crashes if Gemini omits optional fields.
   - *Implementation:* `src/core/pdf-handler.js`, `src/core/database.js`
 
 ### AI-driven eligibility verification
 
 - **Versioned Precision Eligibility Evaluator (`prompt_v2.txt`)** ⭐
-  - *Technical:* Combines extracted notice text with `config/profile.json` and active prompt (`config/prompt_v2.txt`, hot-swappable via `config/settings.json` with legacy `config/prompt.txt` preserved). Enforces regular-vs-online degree separation, hard-rejects mandatory experience, exceeded age, missing GATE/B.Ed, and strict B.E./B.Tech-only posts without equivalence clauses, and respects `open_to_other_state_ur`.
-  - *User Experience:* Dramatically reduces false-positive `Manual Review` items while preserving clean clause-by-clause quotations, page numbers, and soft informational warnings.
+  - *Technical:* Combines extracted notice text with `config/profile.json` and active prompt (`config/prompt_v2.txt`, hot-swappable via `config/settings.json` with legacy `config/prompt.txt` preserved). Directly matches `"Post Graduate degree / Master's degree in Electronics / Electronics & Communication / Physics"` clauses as Tier 1 `Eligible` alongside explicit `M.Sc`, enforces regular-vs-online separation, hard-rejects mandatory experience, exceeded age, missing GATE/B.Ed, and strict B.E./B.Tech-only posts without PG/equivalence alternatives, and respects `open_to_other_state_ur`.
+  - *User Experience:* Dramatically reduces false-positive `Manual Review` items while surfacing bank/regulatory IT posts whose PDFs accept M.Sc Electronics & Communication alongside B.Tech.
   - *Implementation:* `src/core/gemini.js`, `src/core/config.js`, `config/prompt_v2.txt`, `config/prompt.txt`
 - **Daily Rate Limiting & Safety Counter** 🆕
   - *Technical:* Enforces a local safety threshold (`GEMINI_DAILY_LIMIT=1400`, below the 1500 free-tier limit) tracked via atomic writes to `data/.api_counter.json`.
@@ -201,7 +205,7 @@ GovScan AI operates as a sequential, multi-stage processing pipeline built on No
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        DISCOVERY INGESTION                             │
-│   Official Watchers (ISRO, CDAC, BEL) + Aggregators (Sarkari Result)    │
+│   17 Portals (ISRO, SEBI, PFRDA...) + 7 Google Alerts RSS + Aggregators │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                                    ▼
@@ -735,6 +739,7 @@ Edit `config/settings.json` to switch between `prompt_v2.txt` and the original `
 - [x] Versioned precision eligibility prompt (`prompt_v2.txt`) with 1-line rollback and profile preference rules.
 - [x] Image poster detection (`.jpg`/`.png`), `cheerio` HTML cleanup, 1-hop wrapper PDF follow, and offline wake-up network retries.
 - [x] Client-side `☑️ Mark Applied` and `🙈 Dismiss` tracking persisted in `localStorage`.
+- [x] Regulatory, DFI & banking exam coverage (`RBI, SEBI, NABARD, PFRDA, NPS Trust, IRDAI, IFSCA, FCI, SIDBI, NHB, EXIM, IBPS`) + 7 live Google Alerts RSS feeds.
 - [ ] Optical Character Recognition (OCR) fallback for low-resolution scanned gazette PDFs.
 - [ ] Direct application portal pre-filling integration via browser helper sidecar.
 - [ ] Push notification integration for desktop native notification center.
