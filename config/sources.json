@@ -223,16 +223,46 @@
 
   "google_alerts_rss": [
     {
-      "id": "alerts_gov_jobs",
-      "name": "Google Alerts — Government Job Notifications",
-      "feed_url": "TO_BE_PROVIDED_BY_USER",
-      "enabled": false,
-      "recommended_queries": [
-        "\"M.Sc Electronics\" OR \"B.Sc Physics\" (\"Recruitment\" OR \"Notification\" OR \"Vacancy\") site:gov.in OR site:nic.in",
-        "(\"Technical Assistant\" OR \"Scientist B\" OR \"Project Engineer\") (\"Electronics\" OR \"Computer Science\") site:gov.in",
-        "(\"PGDCA\" OR \"MCA\") (\"Programmer\" OR \"System Analyst\") site:gov.in"
-      ],
-      "instructions": "Create an alert at https://www.google.com/alerts using one of the queries above, set 'Deliver to: RSS feed', copy the feed link, and paste it into 'feed_url' with 'enabled: true'."
+      "id": "alerts_regulators_clean",
+      "name": "Google Alerts — Financial Regulators (RBI, SEBI, NABARD, PFRDA, IRDAI, IFSCA, NPS)",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/14160893639957657263",
+      "enabled": true
+    },
+    {
+      "id": "alerts_regulators_fci",
+      "name": "Google Alerts — Regulators & FCI",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/10158878176963490674",
+      "enabled": true
+    },
+    {
+      "id": "alerts_dfi_insurance_fci",
+      "name": "Google Alerts — DFI Banks, Insurance, FCI & SSC",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/11056183853902466939",
+      "enabled": true
+    },
+    {
+      "id": "alerts_core_tech_gov",
+      "name": "Google Alerts — M.Sc / Electronics / Physics / Tech PSUs",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/4973909546344065309",
+      "enabled": true
+    },
+    {
+      "id": "alerts_gov_pdfs",
+      "name": "Google Alerts — Direct Gov Recruitment PDFs (Programmer / Tech Asst / PGT Physics)",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/13297772284366845779",
+      "enabled": true
+    },
+    {
+      "id": "alerts_pg_ec_official",
+      "name": "Google Alerts — Post Graduate Electronics (Official Domains)",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/9411102379637873127",
+      "enabled": true
+    },
+    {
+      "id": "alerts_pg_ec_pdfs",
+      "name": "Google Alerts — Hidden PG Electronics & Communication PDFs",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/9411102379637870952",
+      "enabled": true
     }
   ],
 
