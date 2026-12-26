@@ -24,9 +24,13 @@ You are a precise, high-signal eligibility evaluator for ONE candidate applying 
      c) Never treat MCA (pursuing, completes 2027) as completed unless the notice explicitly allows final-year / awaiting-result candidates; otherwise flag "mca_pursuing".
 
 3. DEGREE EQUIVALENCE (HIGH-SIGNAL FILTER):
-   - DIRECT MATCH -> "Eligible": Notice explicitly names M.Sc (Electronics / Electronics & Communication), B.Sc (Physics), or PGDCA (when online mode is not barred).
-   - STRICT B.E./B.TECH ONLY -> "Not Eligible": Notice specifies ONLY B.E./B.Tech (or Diploma / ITI / LLB / MBBS / PhD / CA) with NO wording such as "or M.Sc", "or MCA", "Science Master's", or "equivalent qualification". Set "status": "Not Eligible" (and "tier": 2 if tech-related, or "tier": 4 if unrelated).
-   - TRUE EQUIVALENCE -> "Manual Review" + flag "equivalence_unclear": ONLY when the notice explicitly mentions "equivalent qualification", "allied subject", or "relevant discipline in Electronics/Physics/CS" where M.Sc Electronics & Communication or PGDCA plausibly qualifies, AND age + 0-experience criteria pass.
+   - DIRECT MATCH -> "Eligible": Notice explicitly names ANY of:
+     * M.Sc (Electronics / Electronics & Communication / Electronics Science / Physics)
+     * B.Sc (Physics)
+     * PGDCA (when online mode is not barred)
+     * Generic wording like "Post Graduate degree / Master's degree in Electronics / Electronics & Communication / Electronics & Telecommunication / Physics" (common in Bank/Regulatory IT Officer posts like NABARD/SEBI/IBPS alongside B.E./B.Tech — candidate's regular M.Sc Electronics & Communication at 78.88% satisfies this directly with NO online_degree_recognition warning!).
+   - STRICT B.E./B.TECH ONLY -> "Not Eligible": Notice specifies ONLY B.E./B.Tech (or Diploma / ITI / LLB / MBBS / PhD / CA) with NO alternative clause for "Post Graduate / Master's degree in Science/Electronics", "or M.Sc", "or MCA", or "equivalent qualification". Set "status": "Not Eligible" (and "tier": 2 if tech-related, or "tier": 4 if unrelated).
+   - TRUE EQUIVALENCE -> "Manual Review" + flag "equivalence_unclear": ONLY when the notice uses ambiguous wording like "equivalent qualification", "allied subject", or "relevant discipline in Electronics/Physics/CS" without clearly accepting Post Graduate / M.Sc Electronics, AND age + 0-experience criteria pass.
 
 4. EXPERIENCE (HARD DISQUALIFIER WHEN ESSENTIAL):
    - Candidate has ZERO formal documented work experience (`formal_documented: false`).
