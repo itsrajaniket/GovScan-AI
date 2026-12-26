@@ -156,8 +156,8 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
 ### AI-driven eligibility verification
 
 - **Versioned Precision Eligibility Evaluator (`prompt_v2.txt`)** ⭐
-  - *Technical:* Combines extracted notice text with `config/profile.json` and active prompt (`config/prompt_v2.txt`, hot-swappable via `config/settings.json` with legacy `config/prompt.txt` preserved). Directly matches `"Post Graduate degree / Master's degree in Electronics / Electronics & Communication / Physics"` clauses as Tier 1 `Eligible` alongside explicit `M.Sc`, enforces regular-vs-online separation, hard-rejects mandatory experience, exceeded age, missing GATE/B.Ed, and strict B.E./B.Tech-only posts without PG/equivalence alternatives, and respects `open_to_other_state_ur`.
-  - *User Experience:* Dramatically reduces false-positive `Manual Review` items while surfacing bank/regulatory IT posts whose PDFs accept M.Sc Electronics & Communication alongside B.Tech.
+  - *Technical:* Combines extracted notice text with `config/profile.json` and active prompt (`config/prompt_v2.txt`, hot-swappable via `config/settings.json` with legacy `config/prompt.txt` preserved). Strictly separates Bachelor's vs Master's matching (`B.Sc Physics 63.13%` vs `M.Sc E&C 78.88%`), accepts PG in `Electronics & Communication` directly, routes PG in generic `Electronics` (when E&C/equivalence isn't named) to `Manual Review`, rejects `PG in Physics only` (`Not Eligible`), verifies marks %, age, experience, and mandatory GATE/B.Ed before marking `Eligible`, and respects `open_to_other_state_ur`.
+  - *User Experience:* Prevents false positives on M.Sc Physics posts while accurately surfacing bank/regulatory IT posts whose PDFs accept PG in Electronics & Communication alongside B.Tech.
   - *Implementation:* `src/core/gemini.js`, `src/core/config.js`, `config/prompt_v2.txt`, `config/prompt.txt`
 - **Daily Rate Limiting & Safety Counter** 🆕
   - *Technical:* Enforces a local safety threshold (`GEMINI_DAILY_LIMIT=1400`, below the 1500 free-tier limit) tracked via atomic writes to `data/.api_counter.json`.
