@@ -205,13 +205,22 @@ async function main() {
     try {
       const statusOutput = execSync('git status --porcelain docs/', { cwd: ROOT }).toString().trim();
       if (statusOutput) {
-        console.log('📦 Changes detected in docs/index.html. Pushing update to GitHub Pages...');
+        console.log('📦 Changes detected in docs/index.html. Staging and committing...');
         execSync('git add docs/', { cwd: ROOT });
         execSync(`git commit -m "chore: automated daily dashboard update [${todayStr}]"`, { cwd: ROOT });
+      }
+
+      const aheadCount = parseInt(
+        execSync('git rev-list --count @{u}..HEAD', { cwd: ROOT }).toString().trim() || '0',
+        10
+      );
+      if (aheadCount > 0) {
+        console.log(`🚀 Syncing ${aheadCount} commit(s) to GitHub Pages (origin/main)...`);
+        execSync('git pull --rebase --autostash origin main', { cwd: ROOT });
         execSync('git push origin main', { cwd: ROOT });
         console.log('🚀 Successfully pushed daily update to GitHub Pages.');
       } else {
-        console.log('✔️ No dashboard changes detected today. Skipping git push.');
+        console.log('✔️ Everything is already up to date with origin/main. Skipping git push.');
       }
     } catch (gitErr) {
       console.warn(`⚠️ Automated git push skipped/failed: ${gitErr.message}`);
