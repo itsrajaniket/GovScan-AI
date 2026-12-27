@@ -127,6 +127,7 @@ async function checkSourcesHealth() {
       console.warn(`⚠️ Source health Telegram alert skipped: ${msgErr.message}`);
     }
   }
+  closeDB(false);
 }
 
 async function main() {
@@ -230,7 +231,7 @@ async function main() {
     }
     process.exit(1);
   } finally {
-    closeDB();
+    closeDB(false);
     logStream.end();
   }
 }

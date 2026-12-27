@@ -471,10 +471,11 @@ export async function getStats() {
 
 /**
  * Close the database connection.
+ * @param {boolean} saveBeforeClose - Set false for read-only orchestrators so stale in-memory state does not overwrite child writes.
  */
-export function closeDB() {
+export function closeDB(saveBeforeClose = true) {
   if (_db) {
-    save();
+    if (saveBeforeClose) save();
     _db.close();
     _db = null;
   }
