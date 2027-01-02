@@ -84,6 +84,18 @@ function handleImage(buffer, mimeType, result) {
   return result;
 }
 
+/**
+ * Detect legacy font-encoded PDFs (e.g., Kruti Dev / Chanakya / Nudi) where pdf-parse
+ * extracts garbled ASCII/Latin-1 punctuation instead of readable Unicode text.
+ */
+function isGarbledLegacyFont(text) {
+  if (!text || text.length < 100) return false;
+  const sample = text.slice(0, 6000);
+  const latinExtendedMatches = (sample.match(/[\u00C0-\u00FF\u0152-\u0178]/g) || []).length;
+  const krutiClusters = (sample.match(/[a-z][\[\\\]\/;{}][a-zA-Z]|[A-Za-z][&@][a-z0-9]/g) || []).length;
+  return latinExtendedMatches >= 8 || krutiClusters >= 10;
+}
+
 async function handlePDF(buffer, hash, result) {
   result.type = 'pdf';
   result.mimeType = 'application/pdf';
@@ -118,6 +130,11 @@ async function handlePDF(buffer, hash, result) {
       result.warnings.push(
         `PDF appears to be scanned/image-based (${textLength} chars from ${pdfData.numpages} pages). ` +
         `Will send as image to Gemini vision.`
+      );
+    } else if (isGarbledLegacyFont(pdfData.text)) {
+      result.isScanned = true;
+      result.warnings.push(
+        `PDF uses legacy font encoding (e.g. Kruti Dev / non-Unicode Indic). Routing to Gemini PDF vision for readable translation.`
       );
     }
 
@@ -170,11 +187,19 @@ function handleHTML(buffer, hash, result, sourceUrl = null) {
       let bestPdf = null;
       $('a').each((_, a) => {
         if (bestPdf) return;
-        const href = $(a).attr('href');
-        if (!href || !href.toLowerCase().includes('.pdf')) return;
+        let href = $(a).attr('href');
+        if (!href) return;
+        // Handle SEBI-style JS wrappers like javascript: setIframeCareer('...', 'https://...pdf')
+        if (/^javascript:/i.test(href)) {
+          const jsMatch = href.match(/https?:\/\/[^'"\s)]+\.pdf/i);
+          if (!jsMatch) return;
+          href = jsMatch[0];
+        }
+        if (!href.toLowerCase().includes('.pdf')) return;
         const linkText = $(a).text().replace(/\s+/g, ' ').trim();
         try {
           const fullPdfUrl = new URL(href, sourceUrl).href;
+          if (!/^https?:\/\//i.test(fullPdfUrl)) return;
           const check = verifyNoticeCandidate(linkText || 'Advertisement PDF', fullPdfUrl);
           if (check.isVacancy) {
             bestPdf = fullPdfUrl;

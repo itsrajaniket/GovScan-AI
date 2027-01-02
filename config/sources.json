@@ -34,9 +34,9 @@
       "name": "CDAC (Centre for Development of Advanced Computing)",
       "career_url": "https://www.cdac.in/index.aspx?id=careers",
       "css_selector": "table, .content, main",
-      "enabled": true,
+      "enabled": false,
       "tier_hint": 1,
-      "notes": "Project Engineers, Technical Officers, System Analysts in Electronics & IT."
+      "notes": "Disabled direct HTML watcher: legacy URL returns 'Error' page and careers.cdac.in requires HTTP/2 ALPN. Covered via Google Alert (site:cdac.in) and aggregators."
     },
     {
       "id": "aai",
@@ -68,11 +68,11 @@
     {
       "id": "bel",
       "name": "BEL (Bharat Electronics Limited)",
-      "career_url": "https://bel-india.in",
-      "css_selector": "table, .content, main",
+      "career_url": "https://bel-india.in/job-notifications/",
+      "css_selector": ".et_pb_module, table, .content, main",
       "enabled": true,
       "tier_hint": 1,
-      "notes": "Defence PSU hiring Project Engineers and Trainee Engineers in Electronics."
+      "notes": "Defence PSU hiring Project Engineers and Trainee Engineers in Electronics (updated to /job-notifications/ Divi PDF listing)."
     },
     {
       "id": "csir_ceeri",
@@ -88,9 +88,9 @@
       "name": "NIELIT (National Institute of Electronics & Information Technology)",
       "career_url": "https://www.nielit.gov.in/content/vacancies",
       "css_selector": "table, .content, main",
-      "enabled": true,
+      "enabled": false,
       "tier_hint": 1,
-      "notes": "MeitY central recruiter for Scientist 'B' and Scientific/Technical Assistants in Electronics & IT."
+      "notes": "Disabled direct HTML watcher: nielit.gov.in migrated to a React SPA (<div id='root'>). Covered via Google Alert (site:nielit.gov.in) and aggregators."
     },
     {
       "id": "bis",
@@ -104,11 +104,11 @@
     {
       "id": "bhel",
       "name": "BHEL (Bharat Heavy Electricals Limited)",
-      "career_url": "https://careers.bhel.in/",
+      "career_url": "https://careers.bhel.in/index.jsp",
       "css_selector": "table, .content, main",
       "enabled": true,
       "tier_hint": 1,
-      "notes": "Maharatna PSU hiring Engineer Trainees and Technical Officers."
+      "notes": "Maharatna PSU hiring Engineer Trainees and Technical Officers (updated to index.jsp bypassing meta-refresh redirect)."
     },
     {
       "id": "ncs",

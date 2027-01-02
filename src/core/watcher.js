@@ -113,9 +113,15 @@ export async function checkSource(source) {
       }
     }
 
-    // Update source health
+    // Check if the CSS selector container actually holds active links (distinguishes healthy quiet sites from broken selectors/SPAs)
+    const activeLinkCount = targetArea.find('a').filter((_, el) => {
+      const h = $(el).attr('href') || '';
+      return h && !h.startsWith('#') && !h.startsWith('javascript:');
+    }).length;
+
+    // Update source health: keep source marked active whenever it serves >= 1 link cleanly
     const now = new Date().toISOString();
-    const hasItems = notices.length > 0;
+    const hasItems = notices.length > 0 || activeLinkCount > 0;
 
     db.run(`
       INSERT INTO source_health (source_id, source_name, last_checked, last_found_items, consecutive_empty_checks, is_healthy, content_hash)
