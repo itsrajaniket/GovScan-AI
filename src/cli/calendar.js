@@ -14,21 +14,12 @@ import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { getConfig } from '../core/config.js';
 import { downloadNotice, readDocument } from '../core/pdf-handler.js';
-import { checkEligibility, getCounterStats, canCallAPI } from '../core/gemini.js';
-import { upsertCalendarEntry, queryCalendar, closeDB } from '../core/database.js';
+import { getCounterStats, canCallAPI } from '../core/gemini.js';
+import { queryCalendar, closeDB } from '../core/database.js';
+import { processCalendarDocument } from '../core/calendar-parser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
-
-function parseCalendarJson(rawText) {
-  let cleaned = (rawText || '').trim();
-  if (cleaned.startsWith('```json')) cleaned = cleaned.slice(7);
-  else if (cleaned.startsWith('```')) cleaned = cleaned.slice(3);
-  if (cleaned.endsWith('```')) cleaned = cleaned.slice(0, -3);
-  cleaned = cleaned.trim();
-  const parsed = JSON.parse(cleaned);
-  return Array.isArray(parsed) ? parsed : [parsed];
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -56,9 +47,6 @@ async function main() {
     process.exit(1);
   }
 
-  const calPromptPath = path.join(ROOT, 'config', 'calendar_prompt.txt');
-  const calendarPrompt = fs.readFileSync(calPromptPath, 'utf-8');
-
   let filePath = input;
   let sourceUrl = null;
   if (/^https?:\/\//i.test(input)) {
@@ -85,39 +73,16 @@ async function main() {
     process.exit(1);
   }
 
-  const isTextPdf = doc.type === 'pdf' && !doc.isScanned && doc.text && doc.text.trim().length >= 200;
-  const useInlineMedia = doc.type === 'image' || (doc.type === 'pdf' && !isTextPdf);
-
   const stats = getCounterStats(config.gemini.dailyLimit);
-  console.log(`🤖 Extracting profile-aligned exams via Gemini (${useInlineMedia ? doc.type + ' vision' : 'text mode'}) [Calls: ${stats.calls}/${stats.limit}]...`);
+  console.log(`🤖 Extracting profile-aligned exams via Gemini [Calls: ${stats.calls}/${stats.limit}]...`);
 
-  const res = await checkEligibility({
-    apiKey: config.gemini.apiKey,
-    model: config.gemini.model,
-    dailyLimit: config.gemini.dailyLimit,
-    promptTemplate: calendarPrompt,
-    profileJson: config.profileJson,
-    pdfBuffer: useInlineMedia ? doc.buffer : null,
-    textContent: !useInlineMedia ? doc.text : null,
-    mimeType: doc.mimeType,
+  const calRes = await processCalendarDocument({
+    doc,
+    sourceRef: sourceUrl || path.basename(filePath),
+    config,
   });
 
-  const entries = parseCalendarJson(res.raw);
-  let inserted = 0;
-  let updated = 0;
-
-  for (const item of entries) {
-    const tier = parseInt(item.likely_tier, 10);
-    if (isNaN(tier) || tier > 3) continue; // Only keep Tier 1-3 relevant exams
-    const r = await upsertCalendarEntry({
-      ...item,
-      source_url: sourceUrl || path.basename(filePath),
-    });
-    if (r.action === 'inserted') inserted++;
-    else updated++;
-  }
-
-  console.log(`✅ Calendar processed! Extracted ${entries.length} relevant exam(s) -> Inserted: ${inserted}, Updated: ${updated}`);
+  console.log(`✅ Calendar processed (${calRes.mode})! Extracted ${calRes.extracted} relevant exam(s) -> Inserted: ${calRes.inserted}, Updated: ${calRes.updated}`);
   closeDB(true);
 
   // Refresh dashboard so Exam Roadmap tab shows immediately

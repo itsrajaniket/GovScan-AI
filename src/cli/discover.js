@@ -19,6 +19,7 @@ import { checkEligibility, getCounterStats, canCallAPI } from '../core/gemini.js
 import { parseAndValidate } from '../core/schema.js';
 import { getDB, upsertJob, closeDB } from '../core/database.js';
 import { sendJobAlerts, sendMessage } from '../core/telegram.js';
+import { isExamCalendarCandidate, processCalendarDocument } from '../core/calendar-parser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -137,6 +138,7 @@ async function main() {
   const db = await getDB();
   let processedCount = 0;
   let newJobsCount = 0;
+  let calendarsSynced = 0;
 
   for (const item of uniqueItems) {
     if (!canCallAPI(config.gemini.dailyLimit)) {
@@ -144,11 +146,21 @@ async function main() {
       break;
     }
 
-    // Check if we already processed this exact URL
-    const existing = db.exec(`SELECT id FROM jobs WHERE official_notification_url = ?`, [item.url]);
-    if (existing.length && existing[0].values.length > 0) {
-      console.log(`⏩ Skipping already processed URL: ${item.url}`);
-      continue;
+    const initiallyCalendar = isExamCalendarCandidate(item.title, item.url);
+
+    // Check if we already processed this exact URL in the target table
+    if (initiallyCalendar) {
+      const existingCal = db.exec(`SELECT id FROM exam_calendar WHERE source_url = ?`, [item.url]);
+      if (existingCal.length && existingCal[0].values.length > 0) {
+        console.log(`⏩ Skipping already synced exam calendar URL: ${item.url}`);
+        continue;
+      }
+    } else {
+      const existing = db.exec(`SELECT id FROM jobs WHERE official_notification_url = ?`, [item.url]);
+      if (existing.length && existing[0].values.length > 0) {
+        console.log(`⏩ Skipping already processed URL: ${item.url}`);
+        continue;
+      }
     }
 
     // Safety check: Historical year filter (Drop ancient notices before downloading or spending Gemini tokens)
@@ -209,6 +221,51 @@ async function main() {
     if ((doc.type === 'html' || doc.type === 'text') && (!doc.text || doc.text.trim().length < 250)) {
       console.log(`⏩ Skipping thin/empty ${doc.type.toUpperCase()} portal shell (${(doc.text || '').trim().length} chars).`);
       continue;
+    }
+
+    // Route Annual Exam Calendars cleanly into `exam_calendar` instead of polluting `jobs`
+    if (isExamCalendarCandidate(item.title, noticeUrl)) {
+      if (noticeUrl !== item.url) {
+        const calDup = db.exec(`SELECT id FROM exam_calendar WHERE source_url = ?`, [noticeUrl]);
+        if (calDup.length && calDup[0].values.length > 0) {
+          console.log(`⏩ Wrapper HTML points to already synced calendar PDF: ${noticeUrl}`);
+          continue;
+        }
+      }
+      console.log(`   📅 Detected Annual Exam Calendar — syncing into Exam Roadmap...`);
+      try {
+        const calRes = await processCalendarDocument({ doc, sourceRef: noticeUrl, config });
+        console.log(`   ✅ Calendar synced (${calRes.mode}): Extracted ${calRes.extracted}, Inserted ${calRes.inserted}, Updated ${calRes.updated}`);
+        calendarsSynced++;
+        processedCount++;
+        if (calRes.inserted > 0) {
+          try {
+            const safeLabel = String(item.title || noticeUrl)
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+            await sendMessage(
+              `📅 <b>Exam Roadmap Updated</b>\n\n` +
+              `<b>Source:</b> ${safeLabel}\n` +
+              `➕ Added <b>${calRes.inserted}</b> upcoming exam forecast(s) to the Exam Roadmap tab.`
+            );
+          } catch {}
+        }
+        await new Promise(r => setTimeout(r, config.gemini.requestDelayMs || 4000));
+      } catch (calErr) {
+        console.error(`   ❌ Error processing exam calendar: ${calErr.message}`);
+      }
+      continue;
+    }
+
+    // Deduplicate identical notice PDFs discovered via multiple portals/URLs before spending Gemini tokens
+    if (!item.isCorrigendum && doc.hash) {
+      const dupHash = db.exec(`SELECT organisation, post_name FROM jobs WHERE pdf_hash = ? LIMIT 1`, [doc.hash]);
+      if (dupHash.length && dupHash[0].values.length > 0) {
+        const [dupOrg, dupPost] = dupHash[0].values[0];
+        console.log(`⏩ Skipping duplicate notice content (pdf_hash match: ${dupOrg} — ${dupPost})`);
+        continue;
+      }
     }
 
     const isTextPdf = doc.type === 'pdf' && !doc.isScanned && doc.text && doc.text.trim().length >= 200;
@@ -279,6 +336,9 @@ async function main() {
   console.log(`Candidates discovered: ${uniqueItems.length}`);
   console.log(`Notices processed:    ${processedCount}`);
   console.log(`New jobs stored:       ${newJobsCount}`);
+  if (calendarsSynced > 0) {
+    console.log(`Calendars synced:      ${calendarsSynced}`);
+  }
 
   closeDB();
 }

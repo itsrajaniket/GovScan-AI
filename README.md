@@ -300,6 +300,7 @@ GovScan AI/
     │
     └── core/                           # Shared core services, parsers, and utilities
         ├── aggregators.js              # Multi-portal indexer scrapers (FreeJobAlert, IndGovtJobs)
+        ├── calendar-parser.js          # Shared Gemini exam calendar detector, JSON parser & upserter
         ├── config.js                   # Configuration loader validating paths and env variables
         ├── database.js                 # SQLite engine via sql.js (schema, queries, upserts)
         ├── gemini.js                   # Google Gemini API client and rate limit safety counter

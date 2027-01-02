@@ -44,9 +44,6 @@ async function fetchPage(url) {
 export async function checkSource(source) {
   const db = await getDB();
 
-  // Retrieve stored hash
-  const healthRow = db.exec(`SELECT last_checked, last_found_items, consecutive_empty_checks FROM source_health WHERE source_id = ?`, [source.id]);
-
   try {
     const html = await fetchPage(source.career_url);
     const $ = cheerio.load(html);
@@ -54,14 +51,49 @@ export async function checkSource(source) {
     // Strip header/nav/footer chrome so site menus never eat the top-25 link budget
     $('header, nav, footer, ul.menu, .navbar, .sidehoverbar, #myTopnavlist').remove();
 
-    // Select the designated notice area or fallback to body/main if selector not found
-    let targetArea = $(source.css_selector);
-    if (targetArea.length === 0) {
-      targetArea = $('main, #content, .content, table, body');
+    const bodyTextLen = $('body').text().replace(/\s+/g, ' ').trim().length;
+    const isSpaShell = (html.includes('<div id="root">') || html.includes('<app-root')) && bodyTextLen < 200;
+
+    // Select the configured CSS container; track whether the configured selector matched itself
+    const explicitTarget = $(source.css_selector);
+    const selectorMatched = explicitTarget.length > 0;
+    let targetArea = selectorMatched ? explicitTarget : $('main, #content, .content, table, body');
+
+    // Count non-trivial links inside the explicit CSS selector so silent selector breakage is surfaced
+    const countValidLinks = ($root) => $root.find('a').filter((_, el) => {
+      const h = $(el).attr('href') || '';
+      return h && !h.startsWith('#') && !h.startsWith('javascript:');
+    }).length;
+    const selectorLinksCount = selectorMatched ? countValidLinks(explicitTarget) : 0;
+
+    // Collect ordered anchor elements (supporting bottom-up tables via reverse_anchors)
+    let anchorElems = targetArea.find('a').get();
+    if (source.reverse_anchors) {
+      anchorElems = anchorElems.reverse();
     }
 
-    const areaHtml = targetArea.html() || '';
-    const currentHash = createHash('sha256').update(areaHtml.trim()).digest('hex');
+    // Hash normalized (URL + text) anchor list rather than raw HTML so dynamic CSRF/timestamps don't trigger false changes
+    const linkSignatures = [];
+    const seenSig = new Set();
+    for (const a of anchorElems) {
+      const $a = $(a);
+      const href = ($a.attr('href') || '').trim();
+      if (!href || href.startsWith('#') || href.startsWith('javascript:')) continue;
+      let fullUrl;
+      try {
+        fullUrl = new URL(href, source.career_url).href;
+      } catch {
+        continue;
+      }
+      const text = $a.text().replace(/\s+/g, ' ').trim();
+      const sig = `${fullUrl}|${text}`;
+      if (!seenSig.has(sig)) {
+        seenSig.add(sig);
+        linkSignatures.push(sig);
+      }
+    }
+
+    const currentHash = createHash('sha256').update(linkSignatures.join('\n')).digest('hex');
 
     // Check stored hash in table
     const storedHashRow = db.exec(`SELECT content_hash FROM source_health WHERE source_id = ?`, [source.id]);
@@ -72,11 +104,6 @@ export async function checkSource(source) {
     const seenUrls = new Set();
 
     if (changed) {
-      // Extract unique links inside the target area (support bottom-up tables via reverse_anchors)
-      let anchorElems = targetArea.find('a').get();
-      if (source.reverse_anchors) {
-        anchorElems = anchorElems.reverse();
-      }
       for (const a of anchorElems) {
         if (notices.length >= 25) break;
         const $a = $(a);
@@ -113,15 +140,9 @@ export async function checkSource(source) {
       }
     }
 
-    // Check if the CSS selector container actually holds active links (distinguishes healthy quiet sites from broken selectors/SPAs)
-    const activeLinkCount = targetArea.find('a').filter((_, el) => {
-      const h = $(el).attr('href') || '';
-      return h && !h.startsWith('#') && !h.startsWith('javascript:');
-    }).length;
-
-    // Update source health: keep source marked active whenever it serves >= 1 link cleanly
+    // Update source health: healthy when configured selector still holds live links (not a SPA shell/selector rot)
     const now = new Date().toISOString();
-    const hasItems = notices.length > 0 || activeLinkCount > 0;
+    const hasItems = notices.length > 0 || (selectorMatched && !isSpaShell && selectorLinksCount > 0);
 
     db.run(`
       INSERT INTO source_health (source_id, source_name, last_checked, last_found_items, consecutive_empty_checks, is_healthy, content_hash)
