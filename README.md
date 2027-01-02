@@ -747,7 +747,7 @@ Edit `config/settings.json` to switch between `prompt_v2.txt` and the original `
 - [x] Versioned precision eligibility prompt (`prompt_v2.txt`) with 1-line rollback and profile preference rules.
 - [x] Image poster detection (`.jpg`/`.png`), `cheerio` HTML cleanup, 1-hop wrapper PDF follow, and offline wake-up network retries.
 - [x] Client-side `☑️ Mark Applied` and `🙈 Dismiss` tracking persisted in `localStorage`.
-- [x] Regulatory, DFI & banking exam coverage (`RBI, SEBI, NABARD, PFRDA, NPS Trust, IRDAI, IFSCA, FCI, SIDBI, NHB, EXIM, IBPS`) + 7 live Google Alerts RSS feeds.
+- [x] Regulatory, DFI & banking exam coverage (`RBI, SEBI, NABARD, PFRDA, NPS Trust, IRDAI, IFSCA, FCI, SIDBI, NHB, EXIM, IBPS`) + 10 live Google Alerts RSS feeds (including DAE/CSIR/Telecom research labs, UPSC/SSC/State PSCs & non-GATE PSUs/NET).
 - [x] Annual Exam Calendar & Monthly Forecast Roadmap (`exam_calendar` SQLite table, `npm run calendar`, `📅 Exam Roadmap` dashboard tab, and 1st-of-month Telegram forecast alerts).
 - [ ] Optical Character Recognition (OCR) fallback for low-resolution scanned gazette PDFs.
 - [ ] Direct application portal pre-filling integration via browser helper sidecar.

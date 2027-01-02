@@ -263,6 +263,24 @@
       "name": "Google Alerts — Hidden PG Electronics & Communication PDFs",
       "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/9411102379637870952",
       "enabled": true
+    },
+    {
+      "id": "alerts_dae_research_labs",
+      "name": "Google Alerts — DAE, Physics & Telecom R&D Labs (RRCAT, IPR, PRL, TIFR, VECC, C-DOT, NPL)",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/17176301709479927756",
+      "enabled": true
+    },
+    {
+      "id": "alerts_psc_national_calendars",
+      "name": "Google Alerts — UPSC, SSC, State PSCs, DSSSB & Exam Calendars",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/7446265997405075960",
+      "enabled": true
+    },
+    {
+      "id": "alerts_psu_telecom_net",
+      "name": "Google Alerts — Non-GATE PSUs, Telecom & NET (HAL, BDL, PGCIL, RailTel, NTPC, NET)",
+      "feed_url": "https://www.google.com/alerts/feeds/09567318607035986327/7446265997405076020",
+      "enabled": true
     }
   ],
 
