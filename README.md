@@ -179,9 +179,13 @@ GovScan AI adheres to a local-first, zero-infrastructure architecture:
   - *User Experience:* Provides a portable, structured spreadsheet suitable for offline tracking and deep qualification comparison.
   - *Implementation:* `src/cli/export-excel.js`
 - **Targeted Telegram Alerts & Excel Dispatch**
-  - *Technical:* Dispatches HTML-formatted Telegram messages for Tier 1/2 vacancies with countdown badges, official PDF links, and application portal URLs. Silences Tier 4 (Not Eligible) items.
-  - *User Experience:* Delivers instantaneous push notifications directly to your phone when genuine opportunities are detected, followed by the daily `.xlsx` document.
-  - *Implementation:* `src/core/telegram.js`
+  - *Technical:* Dispatches HTML-formatted Telegram messages for Tier 1/2 vacancies with countdown badges, official PDF links, and application portal URLs. Silences Tier 4 (Not Eligible) items. Also sends a 1st-of-month forecast digest of upcoming `exam_calendar` entries via `sendCalendarForecastAlert`.
+  - *User Experience:* Delivers instantaneous push notifications directly to your phone when genuine opportunities are detected, followed by the daily `.xlsx` document and monthly exam calendar previews.
+  - *Implementation:* `src/core/telegram.js`, `src/cli/reminders.js`
+- **Annual Exam Calendar & Forecast Roadmap** 🆕
+  - *Technical:* Parses multi-exam annual calendars (UPSC, SSC, State PSCs, IBPS) from a URL or local PDF via `config/calendar_prompt.txt` into an isolated `exam_calendar` SQLite table, strictly separated from live open `jobs`. Renders chronological forecast cards under the dedicated `📅 Exam Roadmap` tab in `src/cli/dashboard.js`.
+  - *User Experience:* Track profile-relevant upcoming exams all year round in clean English cards without polluting `Ready to Apply` or `Manual Review` queues.
+  - *Implementation:* `src/cli/calendar.js`, `config/calendar_prompt.txt`, `src/core/database.js`, `src/cli/dashboard.js`
 
 ### Master daily automation & Git sync
 
@@ -253,6 +257,7 @@ GovScan AI/
 ├── STATE.md                            # Operational state, task tracking, and milestone log
 │
 ├── config/                             # User profiles, system prompts, and source definitions
+│   ├── calendar_prompt.txt             # Dedicated Gemini prompt for parsing annual exam calendars
 │   ├── profile.json                    # Candidate academic, demographic, and preference profile
 │   ├── prompt.txt                      # Original baseline Gemini prompt (preserved for rollback)
 │   ├── prompt_v2.txt                   # Active high-precision Gemini eligibility prompt
@@ -282,6 +287,7 @@ GovScan AI/
 └── src/                                # Application source code
     ├── cli/                            # Command-line interface entry points
     │   ├── add.js                      # CLI command: manually evaluate a notice URL or file
+    │   ├── calendar.js                 # CLI command: parse & list annual exam calendars into exam_calendar
     │   ├── check.js                    # CLI command: run eligibility check on local document
     │   ├── daily-run.js                # 🌟 Master automated runner: daily execution pipeline
     │   ├── dashboard.js                # CLI command: generate interactive HTML mission control
@@ -309,6 +315,7 @@ GovScan AI/
 ### 7c. Directory and file reference
 
 - `📁 config/`: Contains all declarative configurations. Modifying files here customizes behavior without changing code.
+  - `📄 config/calendar_prompt.txt`: Dedicated Gemini prompt extracting Tier 1–3 relevant exams from annual calendar PDFs/pages into English JSON.
   - `📄 config/profile.json`: Defines candidate degrees, percentage/CGPA, passing year, category, domicile, and matching preferences.
   - `📄 config/prompt_v2.txt`: Active precision Gemini prompt separating hard disqualifiers, online-vs-regular degrees, and stub notices.
   - `📄 config/prompt.txt`: Preserved original baseline Gemini prompt for instant 1-line rollback.
@@ -621,6 +628,7 @@ After running `npm run dashboard -- --open`, your default web browser will open 
 | `reminders` | `node src/cli/reminders.js` | Evaluates closing application deadlines (7 days, 2 days, today) and dispatches countdown alerts to Telegram. |
 | `check` | `node src/cli/check.js` | Evaluates a single local PDF or document file against the candidate profile using Gemini. |
 | `add` | `node src/cli/add.js` | Manually downloads, parses, and evaluates a single recruitment notice URL. |
+| `calendar` | `node src/cli/calendar.js` | Parses an annual exam calendar URL or local PDF into `exam_calendar` (`--list` prints stored entries) and updates the dashboard. |
 | `export` | `node src/cli/export-csv.js` | Exports the full SQLite database into a flat CSV format. |
 | `verify-dates` | `node src/cli/verify-dates.js` | Audits and validates ISO `YYYY-MM-DD` date formatting across all stored database rows. |
 | `verify-eligibility` | `node src/cli/verify-eligibility.js` | Audits and re-verifies stored eligibility tier classifications against candidate profile criteria. |
@@ -740,6 +748,7 @@ Edit `config/settings.json` to switch between `prompt_v2.txt` and the original `
 - [x] Image poster detection (`.jpg`/`.png`), `cheerio` HTML cleanup, 1-hop wrapper PDF follow, and offline wake-up network retries.
 - [x] Client-side `☑️ Mark Applied` and `🙈 Dismiss` tracking persisted in `localStorage`.
 - [x] Regulatory, DFI & banking exam coverage (`RBI, SEBI, NABARD, PFRDA, NPS Trust, IRDAI, IFSCA, FCI, SIDBI, NHB, EXIM, IBPS`) + 7 live Google Alerts RSS feeds.
+- [x] Annual Exam Calendar & Monthly Forecast Roadmap (`exam_calendar` SQLite table, `npm run calendar`, `📅 Exam Roadmap` dashboard tab, and 1st-of-month Telegram forecast alerts).
 - [ ] Optical Character Recognition (OCR) fallback for low-resolution scanned gazette PDFs.
 - [ ] Direct application portal pre-filling integration via browser helper sidecar.
 - [ ] Push notification integration for desktop native notification center.

@@ -243,6 +243,28 @@ export async function sendWeeklyReport(missed, unreviewedManualReview) {
   return sendMessage(msg);
 }
 
+/**
+ * Send monthly Exam Calendar forecast digest on the 1st of the month.
+ */
+export async function sendCalendarForecastAlert(items, monthLabel) {
+  if (!items || items.length === 0) return null;
+
+  let msg = `📅 <b>MONTHLY EXAM ROADMAP (${escHtml(monthLabel)})</b>\n━━━━━━━━━━━━━━━━━━\n`;
+  msg += `These scheduled exams matching your profile are expected to open this month:\n\n`;
+
+  for (const it of items) {
+    const tierIcon = it.likely_tier === 1 ? '🟢' : it.likely_tier === 2 ? '🔵' : '🟡';
+    msg += `${tierIcon} <b>Tier ${it.likely_tier}: ${escHtml(it.organisation)}</b> — ${escHtml(it.exam_name)}\n`;
+    if (it.expected_advt_display) msg += `   📢 Expected Notice: ${escHtml(it.expected_advt_display)}\n`;
+    if (it.expected_exam_date && it.expected_exam_date !== 'TBD') msg += `   📝 Tentative Exam: ${escHtml(it.expected_exam_date)}\n`;
+    if (it.eligibility_fit) msg += `   💡 Fit: <i>${escHtml(it.eligibility_fit)}</i>\n`;
+    msg += '\n';
+  }
+
+  msg += `<i>GovScan AI will automatically alert you when the official PDF is published.</i>`;
+  return sendMessage(msg);
+}
+
 // ── Helpers ──
 
 function computeDaysLeft(dateStr) {

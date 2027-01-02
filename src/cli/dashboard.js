@@ -12,7 +12,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { exec } from 'child_process';
-import { queryJobs, getStats, closeDB, formatDateToDisplay } from '../core/database.js';
+import { queryJobs, queryCalendar, getStats, closeDB, formatDateToDisplay } from '../core/database.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..', '..');
@@ -190,7 +190,7 @@ function getPortalSource(job) {
   return { id: 'other', name: 'Direct Official Notice', icon: '📄' };
 }
 
-async function generateDashboardHtml(jobs, stats) {
+async function generateDashboardHtml(jobs, stats, calendarItems = []) {
   // Augment jobs with display fields, countdowns, match analysis, and portal sources
   const enrichedJobs = jobs.map(j => {
     const daysLeft = computeDaysLeft(j.last_date);
@@ -1009,6 +1009,10 @@ async function generateDashboardHtml(jobs, stats) {
       <button class="cat-tab" id="tab-expired" onclick="selectCategoryTab('expired', this)">
         📦 Past Deadlines Archive <span class="tab-count" id="count-expired">0</span>
       </button>
+      <button class="cat-tab" id="tab-calendar" onclick="selectCategoryTab('calendar', this)">
+        📅 Exam Roadmap <span class="tab-count" id="count-calendar">0</span>
+      </button>
+      </button>
     </div>
 
     <!-- Portal / Source Breakdown Bar (Interactive) -->
@@ -1086,7 +1090,8 @@ async function generateDashboardHtml(jobs, stats) {
 
   <script>
     const allJobs = ${JSON.stringify(enrichedJobs)};
-    let activeCategory = 'actionable'; // 'actionable' | 'ready_to_apply' | 'manual_review' | 'not_eligible' | 'expired'
+    const allCalendarItems = ${JSON.stringify(calendarItems)};
+    let activeCategory = 'actionable'; // 'actionable' | 'ready_to_apply' | 'manual_review' | 'not_eligible' | 'expired' | 'calendar'
     let activePortal = 'all';
     let includeArchive = false; // By default, expired historical notices are kept aside
     let includeNotEligible = false; // By default, Not Eligible jobs are kept aside
@@ -1141,6 +1146,8 @@ async function generateDashboardHtml(jobs, stats) {
       const countNE = document.getElementById('count-not-eligible');
       if (countNE) countNE.innerText = notEligibleJobs.length;
       document.getElementById('count-expired').innerText = expiredJobs.length;
+      const countCal = document.getElementById('count-calendar');
+      if (countCal) countCal.innerText = allCalendarItems.length;
 
       // Stats cards reflect database overview
       document.getElementById('stat-eligible').innerText = allJobs.filter(j => j.status === 'Eligible' && j.tier <= 3 && !j.is_expired).length;
@@ -1272,7 +1279,7 @@ async function generateDashboardHtml(jobs, stats) {
     function selectCategoryTab(category, btn) {
       activeCategory = category;
       document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
-      const targetBtn = btn || document.getElementById('tab-' + (category === 'ready_to_apply' ? 'ready' : (category === 'manual_review' ? 'review' : (category === 'not_eligible' ? 'not-eligible' : (category === 'expired' ? 'expired' : 'actionable')))));
+      const targetBtn = btn || document.getElementById('tab-' + (category === 'ready_to_apply' ? 'ready' : (category === 'manual_review' ? 'review' : (category === 'not_eligible' ? 'not-eligible' : (category === 'expired' ? 'expired' : (category === 'calendar' ? 'calendar' : 'actionable'))))));
       if (targetBtn) targetBtn.classList.add('active');
 
       if (category === 'expired') {
@@ -1718,9 +1725,83 @@ async function generateDashboardHtml(jobs, stats) {
       container.innerHTML = '<div class="' + modeClass + '">' + jobs.map(j => renderJobCard(j)).join('') + '</div>';
     }
 
+    function renderCalendarRoadmapView(q, tier) {
+      const container = document.getElementById('jobsContainer');
+      const items = allCalendarItems.filter(it => {
+        if (tier !== 'all' && String(it.likely_tier) !== tier) return false;
+        if (q) {
+          const hay = ((it.organisation || '') + ' ' + (it.exam_name || '') + ' ' + (it.expected_advt_display || '') + ' ' + (it.eligibility_fit || '')).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('visibleCounter').innerHTML = 'Showing <strong>' + items.length + '</strong> scheduled exam forecast(s)';
+
+      if (items.length === 0) {
+        container.innerHTML = '<div class="no-results">' +
+          '<div style="font-size:36px; margin-bottom:12px;">📅</div>' +
+          '<h3 style="color:#f1f5f9; font-size:18px;">No Annual Exam Calendar Entries Loaded Yet</h3>' +
+          '<p style="margin:8px 0 18px; color:var(--text-muted); font-size:14px;">Parse any UPSC, SSC, IBPS, BPSC, UPPSC, or MPPSC Annual Exam Calendar PDF to populate your year-round study roadmap:<br><code style="color:#38bdf8;">npm run calendar -- &lt;calendar-pdf-url-or-path&gt;</code></p>' +
+          '</div>';
+        return;
+      }
+
+      const groups = {};
+      for (const it of items) {
+        const key = it.expected_advt_month || 'TBD';
+        if (!groups[key]) groups[key] = { label: it.expected_advt_display || key, items: [] };
+        groups[key].items.push(it);
+      }
+
+      let html = '';
+      for (const key of Object.keys(groups).sort()) {
+        const g = groups[key];
+        html += '<div class="timeline-bucket">' +
+          '<div class="timeline-bucket-header">' +
+            '<div class="timeline-bucket-title">📅 Expected Notification: ' + escapeHtml(g.label) + '</div>' +
+            '<div class="timeline-bucket-count">' + g.items.length + '</div>' +
+          '</div>' +
+          '<div class="jobs-list mode-grid">';
+
+        for (const it of g.items) {
+          const tierBadgeClass = 'badge-t' + (it.likely_tier || 3);
+          const tierClass = 'tier-' + (it.likely_tier || 3);
+          html += '<div class="job-card ' + tierClass + '">' +
+            '<div class="card-header">' +
+              '<div class="org-area">' +
+                '<div class="org-title-row"><span class="org-icon">🏛️</span><span class="org-title">' + escapeHtml(it.organisation) + '</span>' +
+                  '<span class="source-badge">📅 ' + escapeHtml(String(it.calendar_year || 2027)) + ' Calendar</span>' +
+                '</div>' +
+                '<h3 class="post-name">' + escapeHtml(it.exam_name) + '</h3>' +
+              '</div>' +
+              '<div class="badges"><span class="badge ' + tierBadgeClass + '">Tier ' + (it.likely_tier || 3) + '</span>' +
+                '<span class="badge badge-review">' + escapeHtml((it.status || 'upcoming').toUpperCase()) + '</span></div>' +
+            '</div>' +
+            '<div class="job-specs">' +
+              '<div class="spec-cell"><span class="spec-label">Expected Notice</span><span class="spec-value val-bold">' + escapeHtml(it.expected_advt_display || 'TBD') + '</span></div>' +
+              '<div class="spec-cell"><span class="spec-label">Tentative Exam Date</span><span class="spec-value val-bold">' + escapeHtml(it.expected_exam_date || 'TBD') + '</span></div>' +
+            '</div>' +
+            (it.eligibility_fit ? '<div class="match-summary-bar"><div class="match-headline"><span class="match-spec-item">💡 ' + escapeHtml(it.eligibility_fit) + '</span></div></div>' : '') +
+            '<div class="card-footer"><div class="action-links">' +
+              (it.source_url && it.source_url.indexOf('http') === 0 ? '<a href="' + it.source_url + '" target="_blank" class="btn-notice-secondary">📄 Source Calendar</a>' : '') +
+            '</div></div>' +
+          '</div>';
+        }
+        html += '</div></div>';
+      }
+      container.innerHTML = html;
+    }
+
     function filterJobs() {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const tier = document.getElementById('tierFilter').value;
+      if (activeCategory === 'calendar') {
+        const resetBtn = document.getElementById('btnResetFilters');
+        if (resetBtn) resetBtn.style.display = 'inline-flex';
+        renderCalendarRoadmapView(q, tier);
+        return;
+      }
       const status = document.getElementById('statusFilter').value;
       const deadline = document.getElementById('deadlineFilter').value;
       const sort = document.getElementById('sortOrder').value;
@@ -1907,9 +1988,10 @@ async function main() {
   console.log('🖥️  GovScan AI — Dashboard Generator\n');
 
   const jobs = await queryJobs();
+  const calendarItems = await queryCalendar();
   const stats = await getStats();
 
-  const html = await generateDashboardHtml(jobs, stats);
+  const html = await generateDashboardHtml(jobs, stats, calendarItems);
   const outputPath = path.join(ROOT, 'data', 'dashboard.html');
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });

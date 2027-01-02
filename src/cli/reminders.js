@@ -8,19 +8,23 @@ import {
   getUpcomingDeadlines,
   getMissedJobs,
   getUnreviewedManualReviewJobs,
+  getCalendarForecastForMonth,
   markMissedJobs,
   closeDB
 } from '../core/database.js';
 import {
   sendDeadlineReminder,
-  sendWeeklyReport
+  sendWeeklyReport,
+  sendCalendarForecastAlert
 } from '../core/telegram.js';
 
 async function main() {
   const args = process.argv.slice(2);
   const forceWeekly = args.includes('--weekly');
+  const forceCalendar = args.includes('--calendar');
   const today = new Date();
   const isSunday = today.getDay() === 0;
+  const isFirstOfMonth = today.getDate() === 1;
 
   console.log('⏰ GovScan AI — Deadline & Report Runner');
   console.log(`📅 Date: ${today.toISOString().slice(0, 10)} (${isSunday ? 'Sunday' : 'Weekday'})\n`);
@@ -61,6 +65,24 @@ async function main() {
       console.log('   ✅ Weekly report sent to Telegram.');
     } catch (err) {
       console.warn(`   ⚠️ Weekly report failed: ${err.message}`);
+    }
+  }
+
+  // 4. Monthly Exam Calendar Forecast (1st of month, or via --calendar)
+  if (isFirstOfMonth || forceCalendar) {
+    const monthStr = today.toISOString().slice(0, 7); // YYYY-MM
+    const monthLabel = today.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    console.log(`\n📅 Checking Exam Calendar forecast for ${monthLabel} (${monthStr})...`);
+    const monthlyItems = await getCalendarForecastForMonth(monthStr);
+    if (monthlyItems.length > 0) {
+      try {
+        await sendCalendarForecastAlert(monthlyItems, monthLabel);
+        console.log(`   ✅ Sent monthly forecast (${monthlyItems.length} exam(s)) to Telegram.`);
+      } catch (err) {
+        console.warn(`   ⚠️ Monthly forecast alert failed: ${err.message}`);
+      }
+    } else {
+      console.log('   ℹ️ No scheduled calendar forecasts for this month yet.');
     }
   }
 

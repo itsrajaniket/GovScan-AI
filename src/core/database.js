@@ -165,6 +165,25 @@ export async function getDB() {
     _db.run(`ALTER TABLE source_health ADD COLUMN content_hash TEXT`);
   } catch {}
 
+  // Annual Exam Calendar Forecast table (kept separate from active job listings)
+  _db.run(`
+    CREATE TABLE IF NOT EXISTS exam_calendar (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      organisation TEXT NOT NULL,
+      exam_name TEXT NOT NULL,
+      calendar_year INTEGER NOT NULL DEFAULT 2027,
+      expected_advt_month TEXT,
+      expected_advt_display TEXT,
+      expected_exam_date TEXT,
+      likely_tier INTEGER NOT NULL DEFAULT 3,
+      eligibility_fit TEXT,
+      source_url TEXT,
+      status TEXT NOT NULL DEFAULT 'upcoming',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(organisation, exam_name, calendar_year)
+    )
+  `);
+
   save();
   return _db;
 }
@@ -467,6 +486,91 @@ export async function getStats() {
     byStatus: byStatus.length ? Object.fromEntries(byStatus[0].values) : {},
     byAppStatus: byAppStatus.length ? Object.fromEntries(byAppStatus[0].values) : {},
   };
+}
+
+/**
+ * Insert or update an annual exam calendar forecast entry.
+ */
+export async function upsertCalendarEntry(entry) {
+  const db = await getDB();
+  const org = (entry.organisation || 'Unknown').trim();
+  const exam = (entry.exam_name || 'Upcoming Exam').trim();
+  const year = parseInt(entry.calendar_year, 10) || new Date().getFullYear();
+
+  const existing = db.exec(
+    `SELECT id FROM exam_calendar WHERE organisation = ? AND exam_name = ? AND calendar_year = ?`,
+    [org, exam, year]
+  );
+
+  if (existing.length && existing[0].values.length > 0) {
+    const id = existing[0].values[0][0];
+    db.run(`
+      UPDATE exam_calendar SET
+        expected_advt_month = COALESCE(?, expected_advt_month),
+        expected_advt_display = COALESCE(?, expected_advt_display),
+        expected_exam_date = COALESCE(?, expected_exam_date),
+        likely_tier = ?,
+        eligibility_fit = COALESCE(?, eligibility_fit),
+        source_url = COALESCE(?, source_url)
+      WHERE id = ?
+    `, [
+      entry.expected_advt_month ?? null,
+      entry.expected_advt_display ?? null,
+      entry.expected_exam_date ?? null,
+      parseInt(entry.likely_tier, 10) || 3,
+      entry.eligibility_fit ?? null,
+      entry.source_url ?? null,
+      id
+    ]);
+    save();
+    return { action: 'updated', id };
+  }
+
+  db.run(`
+    INSERT INTO exam_calendar (
+      organisation, exam_name, calendar_year,
+      expected_advt_month, expected_advt_display, expected_exam_date,
+      likely_tier, eligibility_fit, source_url, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'upcoming')
+  `, [
+    org, exam, year,
+    entry.expected_advt_month ?? 'TBD',
+    entry.expected_advt_display ?? 'TBD',
+    entry.expected_exam_date ?? 'TBD',
+    parseInt(entry.likely_tier, 10) || 3,
+    entry.eligibility_fit ?? null,
+    entry.source_url ?? null
+  ]);
+  const insertedId = db.exec(`SELECT last_insert_rowid()`)[0].values[0][0];
+  save();
+  return { action: 'inserted', id: insertedId };
+}
+
+/**
+ * Query annual exam calendar entries ordered chronologically.
+ */
+export async function queryCalendar(year = null) {
+  const db = await getDB();
+  const res = year
+    ? db.exec(`SELECT * FROM exam_calendar WHERE calendar_year = ? ORDER BY expected_advt_month ASC, likely_tier ASC`, [year])
+    : db.exec(`SELECT * FROM exam_calendar ORDER BY calendar_year DESC, expected_advt_month ASC, likely_tier ASC`);
+  if (!res.length) return [];
+  const cols = res[0].columns;
+  return res[0].values.map(row => Object.fromEntries(cols.map((c, i) => [c, row[i]])));
+}
+
+/**
+ * Get upcoming calendar forecasts matching a specific month (YYYY-MM).
+ */
+export async function getCalendarForecastForMonth(monthStr) {
+  const db = await getDB();
+  const res = db.exec(
+    `SELECT * FROM exam_calendar WHERE status = 'upcoming' AND expected_advt_month = ? ORDER BY likely_tier ASC, organisation ASC`,
+    [monthStr]
+  );
+  if (!res.length) return [];
+  const cols = res[0].columns;
+  return res[0].values.map(row => Object.fromEntries(cols.map((c, i) => [c, row[i]])));
 }
 
 /**
